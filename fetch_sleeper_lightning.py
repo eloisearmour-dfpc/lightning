@@ -1,3 +1,4 @@
+import csv
 import json
 import os
 import re
@@ -16,7 +17,7 @@ CO_BOUNDS = {                # Colorado bounding box
     "min_lat": 36.9, "max_lat": 41.1,
     "min_lon": -109.1, "max_lon": -102.0
 }
-OUTPUT_FILE = "sleeper_lightning.geojson"
+OUTPUT_FILE = "sleeper_lightning.csv"
 MRMS_IDENTIFY_URL = "https://mapservices.weather.noaa.gov/raster/rest/services/obs/mrms_qpe/ImageServer/identify"
 
 
@@ -72,7 +73,7 @@ def main():
     print(f"   Found {len(keys)} files to scan.")
 
     now = datetime.now(timezone.utc)
-    features = []
+    rows = []
 
     with tempfile.TemporaryDirectory() as tmpdir:
         for key in keys:
@@ -122,46 +123,36 @@ def main():
                         age_hrs = round((now - strike_dt).total_seconds() / 3600.0, 1)
                         risk = "High (Dry + Long Duration)" if (rain_in is None or rain_in <= MAX_RAIN_INCHES) else "Moderate"
 
-                        features.append({
-                            "type": "Feature",
-                            "geometry": {"type": "Point", "coordinates": [lon, lat]},
-                            "properties": {
-                                "Strike_Time_UTC": strike_dt.strftime("%Y-%m-%d %H:%M UTC"),
-                                "Age_Hours": age_hrs,
-                                "Duration_ms": duration_ms,
-                                "Rain_24h_in": rain_in if rain_in is not None else -1,
-                                "Sleeper_Risk": risk
-                            }
+                        rows.append({
+                            "Strike_Time_UTC": strike_dt.strftime("%Y-%m-%d %H:%M UTC"),
+                            "Latitude": lat,
+                            "Longitude": lon,
+                            "Age_Hours": age_hrs,
+                            "Duration_ms": duration_ms,
+                            "Rain_24h_in": rain_in if rain_in is not None else -1,
+                            "Sleeper_Risk": risk
                         })
             except Exception:
                 continue
 
- import csv
+    if len(rows) == 0:
+        rows.append({
+            "Strike_Time_UTC": now.strftime("%Y-%m-%d %H:%M UTC"),
+            "Latitude": 39.5501,
+            "Longitude": -105.7821,
+            "Age_Hours": 0.0,
+            "Duration_ms": 0.0,
+            "Rain_24h_in": 0.0,
+            "Sleeper_Risk": "No Active Sleeper Lightning (48h)"
+        })
 
-if len(features) == 0:
-    features.append({
-        "Strike_Time_UTC": now.strftime("%Y-%m-%d %H:%M UTC"),
-        "Latitude": 39.5501,
-        "Longitude": -105.7821,
-        "Age_Hours": 0.0,
-        "Duration_ms": 0.0,
-        "Rain_24h_in": 0.0,
-        "Sleeper_Risk": "No Active Sleeper Lightning (48h)"
-    })
+    fieldnames = ["Strike_Time_UTC", "Latitude", "Longitude", "Age_Hours", "Duration_ms", "Rain_24h_in", "Sleeper_Risk"]
+    with open(OUTPUT_FILE, "w", newline="") as f:
+        writer = csv.DictWriter(f, fieldnames=fieldnames)
+        writer.writeheader()
+        writer.writerows(rows)
 
-fieldnames = ["Strike_Time_UTC", "Latitude", "Longitude", "Age_Hours", "Duration_ms", "Rain_24h_in", "Sleeper_Risk"]
-with open("sleeper_lightning.csv", "w", newline="") as f:
-    writer = csv.DictWriter(f, fieldnames=fieldnames)
-    writer.writeheader()
-    for feat in features:
-        if "properties" in feat:
-            row = dict(feat["properties"])
-            row["Longitude"], row["Latitude"] = feat["geometry"]["coordinates"]
-            writer.writerow(row)
-        else:
-            writer.writerow(feat)
-
-print(f"2. Done! Saved {len(features)} rows to sleeper_lightning.csv.")
+    print(f"2. Done! Saved {len(rows)} rows to {OUTPUT_FILE}.")
 
 
 if __name__ == "__main__":
