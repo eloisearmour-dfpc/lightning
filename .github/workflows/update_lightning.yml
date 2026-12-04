@@ -1,0 +1,35 @@
+name: Update Sleeper Lightning GeoJSON
+
+on:
+  schedule:
+    - cron: '0 12 * * *'   # Runs daily at 05:00 AM MDT / 06:00 AM MST
+  workflow_dispatch:       # Adds a manual "Run workflow" button in GitHub
+
+permissions:
+  contents: write
+
+jobs:
+  build-lightning-layer:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install lightweight dependencies
+        run: pip install requests numpy netCDF4
+
+      - name: Run lightning & MRMS script
+        run: python fetch_sleeper_lightning.py
+
+      - name: Commit updated GeoJSON to GitHub Pages
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add sleeper_lightning.geojson
+          git diff --quiet && git diff --staged --quiet || git commit -m "Auto-update sleeper lightning layer"
+          git push
