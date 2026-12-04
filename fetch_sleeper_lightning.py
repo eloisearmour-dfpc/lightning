@@ -136,24 +136,32 @@ def main():
             except Exception:
                 continue
 
-    if len(features) == 0:
-        features.append({
-            "type": "Feature",
-            "geometry": {"type": "Point", "coordinates": [-105.7821, 39.5501]},
-            "properties": {
-                "Strike_Time_UTC": now.strftime("%Y-%m-%d %H:%M UTC"),
-                "Age_Hours": 0.0,
-                "Duration_ms": 0.0,
-                "Rain_24h_in": 0.0,
-                "Sleeper_Risk": "No Active Sleeper Lightning (48h)"
-            }
-        })
+ import csv
 
-    geojson = {"type": "FeatureCollection", "features": features}
-    with open(OUTPUT_FILE, "w") as f:
-        json.dump(geojson, f)
+if len(features) == 0:
+    features.append({
+        "Strike_Time_UTC": now.strftime("%Y-%m-%d %H:%M UTC"),
+        "Latitude": 39.5501,
+        "Longitude": -105.7821,
+        "Age_Hours": 0.0,
+        "Duration_ms": 0.0,
+        "Rain_24h_in": 0.0,
+        "Sleeper_Risk": "No Active Sleeper Lightning (48h)"
+    })
 
-    print(f"2. Done! Saved {len(features)} sleeper lightning points to {OUTPUT_FILE}.")
+fieldnames = ["Strike_Time_UTC", "Latitude", "Longitude", "Age_Hours", "Duration_ms", "Rain_24h_in", "Sleeper_Risk"]
+with open("sleeper_lightning.csv", "w", newline="") as f:
+    writer = csv.DictWriter(f, fieldnames=fieldnames)
+    writer.writeheader()
+    for feat in features:
+        if "properties" in feat:
+            row = dict(feat["properties"])
+            row["Longitude"], row["Latitude"] = feat["geometry"]["coordinates"]
+            writer.writerow(row)
+        else:
+            writer.writerow(feat)
+
+print(f"2. Done! Saved {len(features)} rows to sleeper_lightning.csv.")
 
 
 if __name__ == "__main__":
