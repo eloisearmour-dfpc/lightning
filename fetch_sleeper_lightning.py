@@ -138,6 +138,19 @@ def main():
             except Exception:
                 continue
 
+    if len(features) == 0:
+    features.append({
+        "type": "Feature",
+        "geometry": {"type": "Point", "coordinates": [-105.7821, 39.5501]},
+        "properties": {
+            "Strike_Time_UTC": now.strftime("%Y-%m-%d %H:%M UTC"),
+            "Age_Hours": 0.0,
+            "Duration_ms": 0.0,
+            "Rain_24h_in": 0.0,
+            "Sleeper_Risk": "No Active Sleeper Lightning (48h)"
+        }
+    })
+
     geojson = {"type": "FeatureCollection", "features": features}
     with open(OUTPUT_FILE, "w") as f:
         json.dump(geojson, f)
