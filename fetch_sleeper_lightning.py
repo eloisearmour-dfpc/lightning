@@ -9,11 +9,10 @@ import numpy as np
 import requests
 from netCDF4 import Dataset
 
-# --- CONFIGURATION (Tune thresholds here) ---
-LOOKBACK_HOURS = 48          # Scan last 48 hours of lightning
-MIN_DURATION_MS = 40.0       # Minimum flash duration (ms) for sleeper risk
-MAX_RAIN_INCHES = 0.10       # Max 24h rain (in) allowed to still count as "dry"
-CO_BOUNDS = {                # Colorado bounding box
+# --- CONFIGURATION ---
+LOOKBACK_HOURS = 72          # Scan last 72 hours (covers prime 24-72h holdover window)
+MIN_DURATION_MS = 40.0       # Keep all flashes >= 40 ms
+CO_BOUNDS = {
     "min_lat": 36.9, "max_lat": 41.1,
     "min_lon": -109.1, "max_lon": -102.0
 }
@@ -61,7 +60,6 @@ def list_goes_glm_keys(hours_back):
             continue
         root = ET.fromstring(res.text)
         keys = [e.text for e in root.findall(".//{http://s3.amazonaws.com/doc/2006-03-01/}Key") if e.text.endswith(".nc")]
-        # Sample every 3rd 20-sec file (1-min cadence) to keep runtime under ~60 seconds
         all_keys.extend(keys[::3])
 
     return base_url, all_keys
@@ -116,18 +114,23 @@ def main():
                         lon = round(float(lons[i]), 4)
                         rain_in = get_mrms_24h_rain_inches(lat, lon)
 
-                        if rain_in is not None and rain_in > 0.25:
-                            continue
+                        if rain_in is None or rain_in <= 0.10:
+                            risk = "High (Dry <= 0.10 in)"
+                        elif rain_in <= 0.25:
+                            risk = "Moderate (Light Rain 0.11-0.25 in)"
+                        else:
+                            risk = "Low (Wetting Rain > 0.25 in)"
 
                         strike_dt = file_start + timedelta(seconds=float(t_first[i]))
                         age_hrs = round((now - strike_dt).total_seconds() / 3600.0, 1)
-                        risk = "High (Dry + Long Duration)" if (rain_in is None or rain_in <= MAX_RAIN_INCHES) else "Moderate"
+                        age_window = "24-72h (Prime Holdover)" if age_hrs >= 24.0 else "0-24h (Fresh)"
 
                         rows.append({
                             "Strike_Time_UTC": strike_dt.strftime("%Y-%m-%d %H:%M UTC"),
                             "Latitude": lat,
                             "Longitude": lon,
                             "Age_Hours": age_hrs,
+                            "Age_Window": age_window,
                             "Duration_ms": duration_ms,
                             "Rain_24h_in": rain_in if rain_in is not None else -1,
                             "Sleeper_Risk": risk
@@ -141,12 +144,13 @@ def main():
             "Latitude": 39.5501,
             "Longitude": -105.7821,
             "Age_Hours": 0.0,
+            "Age_Window": "None",
             "Duration_ms": 0.0,
             "Rain_24h_in": 0.0,
-            "Sleeper_Risk": "No Active Sleeper Lightning (48h)"
+            "Sleeper_Risk": "No Active Lightning >= 40ms (72h)"
         })
 
-    fieldnames = ["Strike_Time_UTC", "Latitude", "Longitude", "Age_Hours", "Duration_ms", "Rain_24h_in", "Sleeper_Risk"]
+    fieldnames = ["Strike_Time_UTC", "Latitude", "Longitude", "Age_Hours", "Age_Window", "Duration_ms", "Rain_24h_in", "Sleeper_Risk"]
     with open(OUTPUT_FILE, "w", newline="") as f:
         writer = csv.DictWriter(f, fieldnames=fieldnames)
         writer.writeheader()
