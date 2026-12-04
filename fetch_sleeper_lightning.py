@@ -40,8 +40,6 @@ def get_mrms_24h_rain_inches(lat, lon):
         val = res.json().get("value")
         if val is None or val == "NoData":
             return 0.0
-        # NOAA MRMS QPE ImageServer returns accumulation in mm (or inches depending on raster);
-        # values >= 0 are valid accumulations (convert mm to inches)
         num = float(val)
         return round(num * 0.0393701, 2) if num >= 0 else 0.0
     except Exception:
@@ -139,17 +137,17 @@ def main():
                 continue
 
     if len(features) == 0:
-    features.append({
-        "type": "Feature",
-        "geometry": {"type": "Point", "coordinates": [-105.7821, 39.5501]},
-        "properties": {
-            "Strike_Time_UTC": now.strftime("%Y-%m-%d %H:%M UTC"),
-            "Age_Hours": 0.0,
-            "Duration_ms": 0.0,
-            "Rain_24h_in": 0.0,
-            "Sleeper_Risk": "No Active Sleeper Lightning (48h)"
-        }
-    })
+        features.append({
+            "type": "Feature",
+            "geometry": {"type": "Point", "coordinates": [-105.7821, 39.5501]},
+            "properties": {
+                "Strike_Time_UTC": now.strftime("%Y-%m-%d %H:%M UTC"),
+                "Age_Hours": 0.0,
+                "Duration_ms": 0.0,
+                "Rain_24h_in": 0.0,
+                "Sleeper_Risk": "No Active Sleeper Lightning (48h)"
+            }
+        })
 
     geojson = {"type": "FeatureCollection", "features": features}
     with open(OUTPUT_FILE, "w") as f:
