@@ -10,8 +10,8 @@ import requests
 from netCDF4 import Dataset
 
 # --- CONFIGURATION ---
-LOOKBACK_HOURS = 72          # Scan last 72 hours (covers prime 24-72h holdover window)
-MIN_DURATION_MS = 40.0       # Keep all flashes >= 40 ms
+LOOKBACK_HOURS = 72          # Scan last 72 hours
+MIN_DURATION_MS = 0.0        # Keep all valid flashes (> 0 ms) so users can toggle Short vs Long
 CO_BOUNDS = {
     "min_lat": 36.9, "max_lat": 41.1,
     "min_lon": -109.1, "max_lon": -102.0
@@ -20,8 +20,12 @@ OUTPUT_FILE = "sleeper_lightning.csv"
 MRMS_IDENTIFY_URL = "https://mapservices.weather.noaa.gov/raster/rest/services/obs/mrms_qpe/ImageServer/identify"
 
 
-def get_mrms_24h_rain_inches(lat, lon):
-    """Queries NOAA's public MRMS ImageServer for 24h rainfall (inches) at a point."""
+def get_mrms_24h_rain_inches(lat, lon, rain_cache):
+    """Queries NOAA's public MRMS ImageServer for 24h rainfall (inches), cached on a ~1km grid."""
+    grid_key = (round(lat, 2), round(lon, 2))
+    if grid_key in rain_cache:
+        return rain_cache[grid_key]
+
     try:
         params = {
             "f": "json",
@@ -36,13 +40,18 @@ def get_mrms_24h_rain_inches(lat, lon):
         }
         res = requests.get(MRMS_IDENTIFY_URL, params=params, timeout=10)
         if res.status_code != 200:
+            rain_cache[grid_key] = None
             return None
         val = res.json().get("value")
         if val is None or val == "NoData":
+            rain_cache[grid_key] = 0.0
             return 0.0
         num = float(val)
-        return round(num * 0.0393701, 2) if num >= 0 else 0.0
+        result = round(num * 0.0393701, 2) if num >= 0 else 0.0
+        rain_cache[grid_key] = result
+        return result
     except Exception:
+        rain_cache[grid_key] = None
         return None
 
 
@@ -72,6 +81,7 @@ def main():
 
     now = datetime.now(timezone.utc)
     rows = []
+    rain_cache = {}
 
     with tempfile.TemporaryDirectory() as tmpdir:
         for key in keys:
@@ -107,12 +117,12 @@ def main():
 
                     for i in np.where(mask)[0]:
                         duration_ms = round(float((t_last[i] - t_first[i]) * 1000.0), 1)
-                        if duration_ms < MIN_DURATION_MS:
+                        if duration_ms <= MIN_DURATION_MS:
                             continue
 
                         lat = round(float(lats[i]), 4)
                         lon = round(float(lons[i]), 4)
-                        rain_in = get_mrms_24h_rain_inches(lat, lon)
+                        rain_in = get_mrms_24h_rain_inches(lat, lon, rain_cache)
 
                         if rain_in is None or rain_in <= 0.10:
                             risk = "High (Dry <= 0.10 in)"
@@ -154,7 +164,7 @@ def main():
             "Age_Window": "None",
             "Duration_ms": 0.0,
             "Rain_24h_in": 0.0,
-            "Sleeper_Risk": "No Active Lightning >= 40ms (72h)"
+            "Sleeper_Risk": "No Active Lightning (72h)"
         })
 
     fieldnames = ["Strike_Time_UTC", "Latitude", "Longitude", "Age_Hours", "Age_Window", "Duration_ms", "Rain_24h_in", "Sleeper_Risk"]
