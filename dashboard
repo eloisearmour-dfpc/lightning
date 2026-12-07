@@ -1,0 +1,693 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Colorado MMA Sleeper Lightning Dispatch</title>
+  <style>
+    :root {
+      --primary: #14532d;
+      --primary-light: #166534;
+      --bg: #f8fafc;
+      --card: #ffffff;
+      --border: #e2e8f0;
+      --text: #1e293b;
+      --muted: #64748b;
+      --high-bg: #fef2f2;
+      --high-text: #b91c1c;
+      --high-border: #fecaca;
+      --mod-bg: #fffbeb;
+      --mod-text: #b45309;
+      --mod-border: #fde68a;
+      --low-bg: #f1f5f9;
+      --low-text: #475569;
+      --low-border: #cbd5e1;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding: 12px;
+      font-size: 13px;
+      line-height: 1.4;
+    }
+
+    /* Header */
+    .header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+      padding-bottom: 8px;
+      border-bottom: 2px solid var(--primary);
+    }
+    .header h1 {
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--primary);
+    }
+    .header-meta {
+      font-size: 11px;
+      color: var(--muted);
+    }
+    .refresh-btn {
+      background: #fff;
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 4px 8px;
+      border-radius: 4px;
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .refresh-btn:hover { background: #f1f5f9; }
+
+    /* KPI Summary Cards */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+    .kpi-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 8px;
+      text-align: center;
+    }
+    .kpi-card.high { border-top: 3px solid #dc2626; }
+    .kpi-card.prime { border-top: 3px solid #f59e0b; }
+    .kpi-card.dur { border-top: 3px solid var(--primary); }
+    .kpi-label {
+      font-size: 10px;
+      text-transform: uppercase;
+      font-weight: 700;
+      color: var(--muted);
+      letter-spacing: 0.3px;
+    }
+    .kpi-val {
+      font-size: 18px;
+      font-weight: 800;
+      margin-top: 2px;
+    }
+    .kpi-card.high .kpi-val { color: #dc2626; }
+    .kpi-card.prime .kpi-val { color: #d97706; }
+    .kpi-card.dur .kpi-val { color: var(--primary); }
+
+    /* Filter Sections */
+    .filter-box {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 10px;
+      margin-bottom: 12px;
+    }
+    .filter-group { margin-bottom: 9px; }
+    .filter-group:last-child { margin-bottom: 0; }
+    .filter-title {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--muted);
+      text-transform: uppercase;
+      margin-bottom: 5px;
+      display: flex;
+      justify-content: space-between;
+    }
+    .pill-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+    }
+    .pill {
+      padding: 4px 8px;
+      font-size: 11px;
+      font-weight: 600;
+      border-radius: 4px;
+      border: 1px solid var(--border);
+      background: #f8fafc;
+      color: var(--text);
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .pill:hover { background: #e2e8f0; }
+    .pill.active {
+      background: var(--primary);
+      color: #fff;
+      border-color: var(--primary);
+    }
+
+    /* Table */
+    .table-header-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 6px;
+    }
+    .table-header-bar span {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--muted);
+      text-transform: uppercase;
+    }
+    .sort-select {
+      font-size: 11px;
+      padding: 3px 6px;
+      border-radius: 4px;
+      border: 1px solid var(--border);
+      background: #fff;
+    }
+    .table-wrap {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      overflow-x: auto;
+      max-height: 410px;
+      overflow-y: auto;
+      margin-bottom: 12px;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      text-align: left;
+    }
+    th {
+      position: sticky;
+      top: 0;
+      background: #f1f5f9;
+      font-size: 10px;
+      font-weight: 700;
+      text-transform: uppercase;
+      color: var(--muted);
+      padding: 7px 8px;
+      border-bottom: 1px solid var(--border);
+      z-index: 2;
+    }
+    td {
+      padding: 7px 8px;
+      border-bottom: 1px solid var(--border);
+      vertical-align: middle;
+      font-size: 12px;
+    }
+    tr:last-child td { border-bottom: none; }
+    tr:hover td { background: #f8fafc; }
+
+    /* Badges & Buttons */
+    .badge {
+      display: inline-block;
+      padding: 2px 6px;
+      border-radius: 4px;
+      font-size: 10px;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+    .badge-high { background: var(--high-bg); color: var(--high-text); border: 1px solid var(--high-border); }
+    .badge-mod  { background: var(--mod-bg); color: var(--mod-text); border: 1px solid var(--mod-border); }
+    .badge-low  { background: var(--low-bg); color: var(--low-text); border: 1px solid var(--low-border); }
+
+    .age-tag {
+      display: inline-block;
+      font-size: 10px;
+      font-weight: 700;
+      padding: 1px 5px;
+      border-radius: 3px;
+      background: #e2e8f0;
+      color: #334155;
+      margin-top: 2px;
+    }
+    .age-tag.prime { background: #fee2e2; color: #b91c1c; }
+
+    .coord-cell {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 11px;
+    }
+    .copy-btn {
+      display: inline-block;
+      margin-top: 3px;
+      padding: 2px 6px;
+      font-size: 10px;
+      font-weight: 600;
+      border: 1px solid var(--border);
+      background: #fff;
+      border-radius: 3px;
+      cursor: pointer;
+      color: var(--text);
+    }
+    .copy-btn:hover { background: #f1f5f9; }
+    .copy-btn.copied {
+      background: #16a34a;
+      color: #fff;
+      border-color: #16a34a;
+    }
+
+    /* Export Bar */
+    .export-box {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 10px;
+    }
+    .export-title {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--muted);
+      text-transform: uppercase;
+      margin-bottom: 6px;
+    }
+    .export-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+    }
+    .export-btn {
+      background: var(--primary);
+      color: #fff;
+      border: none;
+      border-radius: 4px;
+      padding: 7px 6px;
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+      text-align: center;
+    }
+    .export-btn:hover { background: var(--primary-light); }
+    .export-btn.secondary {
+      background: #334155;
+    }
+    .export-btn.secondary:hover { background: #1e293b; }
+
+    .empty-state {
+      text-align: center;
+      padding: 24px 12px;
+      color: var(--muted);
+    }
+  </style>
+</head>
+<body>
+
+  <div class="header">
+    <div>
+      <h1>MMA Sleeper Lightning Dispatch</h1>
+      <div class="header-meta" id="lastUpdated">Loading latest GLM + MRMS feed...</div>
+    </div>
+    <button class="refresh-btn" onclick="loadData()">↻ Refresh</button>
+  </div>
+
+  <!-- Summary KPIs -->
+  <div class="kpi-grid">
+    <div class="kpi-card high">
+      <div class="kpi-label">High Risk (Dry)</div>
+      <div class="kpi-val" id="kpiHigh">--</div>
+    </div>
+    <div class="kpi-card prime">
+      <div class="kpi-label">Prime (24–48h)</div>
+      <div class="kpi-val" id="kpiPrime">--</div>
+    </div>
+    <div class="kpi-card dur">
+      <div class="kpi-label">Max Duration</div>
+      <div class="kpi-val" id="kpiMaxDur">--</div>
+    </div>
+  </div>
+
+  <!-- Interactive Filters -->
+  <div class="filter-box">
+    <div class="filter-group">
+      <div class="filter-title">Holdover Risk (24h Rain)</div>
+      <div class="pill-row" id="riskPills">
+        <button class="pill active" data-val="ALL" onclick="setRiskFilter('ALL', this)">All Strikes</button>
+        <button class="pill" data-val="High" onclick="setRiskFilter('High', this)">High (Dry ≤0.10")</button>
+        <button class="pill" data-val="Moderate" onclick="setRiskFilter('Moderate', this)">Moderate (0.11–0.25")</button>
+        <button class="pill" data-val="Low" onclick="setRiskFilter('Low', this)">Low (>0.25")</button>
+      </div>
+    </div>
+
+    <div class="filter-group">
+      <div class="filter-title">Strike Age Window</div>
+      <div class="pill-row" id="agePills">
+        <button class="pill active" data-val="ALL" onclick="setAgeFilter('ALL', this)">All (0–72h)</button>
+        <button class="pill" data-val="0-12h" onclick="setAgeFilter('0-12h', this)">0–12h</button>
+        <button class="pill" data-val="12-24h" onclick="setAgeFilter('12-24h', this)">12–24h</button>
+        <button class="pill" data-val="24-48h" onclick="setAgeFilter('24-48h', this)">24–48h</button>
+        <button class="pill" data-val="48-72h" onclick="setAgeFilter('48-72h', this)">48–72h</button>
+      </div>
+    </div>
+
+    <div class="filter-group">
+      <div class="filter-title">Min Continuing Current Duration</div>
+      <div class="pill-row" id="durPills">
+        <button class="pill active" data-val="40" onclick="setDurFilter(40, this)">≥ 40 ms (All)</button>
+        <button class="pill" data-val="75" onclick="setDurFilter(75, this)">≥ 75 ms</button>
+        <button class="pill" data-val="100" onclick="setDurFilter(100, this)">≥ 100 ms (Severe)</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Sortable Strike Table -->
+  <div class="table-header-bar">
+    <span id="resultCount">0 Targets Shown</span>
+    <select class="sort-select" id="sortSelect" onchange="renderTable()">
+      <option value="risk_dur">Sort: Highest Risk & Duration</option>
+      <option value="dur_desc">Sort: Longest Duration (ms)</option>
+      <option value="age_asc">Sort: Newest Strikes First</option>
+      <option value="age_desc">Sort: Oldest Strikes First</option>
+    </select>
+  </div>
+
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Risk</th>
+          <th>Age</th>
+          <th>Duration</th>
+          <th>24h Rain</th>
+          <th>Coordinates</th>
+        </tr>
+      </thead>
+      <tbody id="strikeTableBody">
+        <tr><td colspan="5" class="empty-state">Loading lightning records...</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <!-- Spatial Export Panel -->
+  <div class="export-box">
+    <div class="export-title">Export Filtered Targets for Flight / GIS</div>
+    <div class="export-grid">
+      <button class="export-btn" onclick="exportGeoJSON()">⬇ GeoJSON</button>
+      <button class="export-btn" onclick="exportKML()">⬇ KML (Google/Av)</button>
+      <button class="export-btn secondary" onclick="exportCSV()">⬇ CSV Table</button>
+    </div>
+  </div>
+
+  <script>
+    const CSV_URL = 'https://eloisearmour-dfpc.github.io/lightning/sleeper_lightning.csv';
+
+    let allStrikes = [];
+    let filteredStrikes = [];
+    let riskFilter = 'ALL';
+    let ageFilter = 'ALL';
+    let minDurFilter = 40;
+
+    function parseCSVLine(line) {
+      const result = [];
+      let current = '';
+      let inQuotes = false;
+      for (let i = 0; i < line.length; i++) {
+        const ch = line[i];
+        if (ch === '"') {
+          inQuotes = !inQuotes;
+        } else if (ch === ',' && !inQuotes) {
+          result.push(current.trim());
+          current = '';
+        } else {
+          current += ch;
+        }
+      }
+      result.push(current.trim());
+      return result;
+    }
+
+    async function loadData() {
+      try {
+        document.getElementById('lastUpdated').innerText = 'Refreshing feed...';
+        const res = await fetch(`${CSV_URL}?t=${Date.now()}`);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const text = await res.text();
+        const lines = text.split(/\r?\n/).filter(l => l.trim().length > 0);
+        if (lines.length < 2) {
+          allStrikes = [];
+          updateDashboard();
+          return;
+        }
+
+        const headers = parseCSVLine(lines[0]);
+        const idx = (name) => headers.findIndex(h => h.toLowerCase() === name.toLowerCase());
+
+        const iLat = idx('Latitude');
+        const iLon = idx('Longitude');
+        const iTime = idx('Strike_Time_UTC');
+        const iAgeH = idx('Age_Hours');
+        const iAgeW = idx('Age_Window');
+        const iDur = idx('Duration_ms');
+        const iRain = idx('Rain_24h_in');
+        const iRisk = idx('Sleeper_Risk');
+
+        const parsed = [];
+        for (let r = 1; r < lines.length; r++) {
+          const cols = parseCSVLine(lines[r]);
+          const riskStr = cols[iRisk] || '';
+          if (riskStr.includes('No Active Lightning')) continue;
+
+          const lat = parseFloat(cols[iLat]);
+          const lon = parseFloat(cols[iLon]);
+          if (isNaN(lat) || isNaN(lon)) continue;
+
+          let riskTier = 'Low';
+          if (riskStr.startsWith('High')) riskTier = 'High';
+          else if (riskStr.startsWith('Moderate')) riskTier = 'Moderate';
+
+          parsed.push({
+            lat,
+            lon,
+            timeUtc: cols[iTime] || '',
+            ageHours: parseFloat(cols[iAgeH]) || 0,
+            ageWindow: cols[iAgeW] || '',
+            durationMs: parseFloat(cols[iDur]) || 0,
+            rainIn: parseFloat(cols[iRain]) || 0,
+            riskFull: riskStr,
+            riskTier
+          });
+        }
+
+        allStrikes = parsed;
+        document.getElementById('lastUpdated').innerText =
+          `Updated ${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} • ${allStrikes.length} strikes ≥40ms`;
+        updateDashboard();
+      } catch (err) {
+        document.getElementById('lastUpdated').innerText = `Error loading CSV: ${err.message}`;
+      }
+    }
+
+    function setRiskFilter(val, btn) {
+      riskFilter = val;
+      document.querySelectorAll('#riskPills .pill').forEach(p => p.classList.remove('active'));
+      btn.classList.add('active');
+      renderTable();
+    }
+
+    function setAgeFilter(val, btn) {
+      ageFilter = val;
+      document.querySelectorAll('#agePills .pill').forEach(p => p.classList.remove('active'));
+      btn.classList.add('active');
+      renderTable();
+    }
+
+    function setDurFilter(val, btn) {
+      minDurFilter = val;
+      document.querySelectorAll('#durPills .pill').forEach(p => p.classList.remove('active'));
+      btn.classList.add('active');
+      renderTable();
+    }
+
+    function updateDashboard() {
+      const highCount = allStrikes.filter(s => s.riskTier === 'High').length;
+      const primeCount = allStrikes.filter(s => s.ageWindow === '24-48h').length;
+      const maxDur = allStrikes.length ? Math.max(...allStrikes.map(s => s.durationMs)) : 0;
+
+      document.getElementById('kpiHigh').innerText = highCount;
+      document.getElementById('kpiPrime').innerText = primeCount;
+      document.getElementById('kpiMaxDur').innerText = maxDur > 0 ? `${Math.round(maxDur)} ms` : '0 ms';
+
+      renderTable();
+    }
+
+    function renderTable() {
+      filteredStrikes = allStrikes.filter(s => {
+        if (riskFilter !== 'ALL' && s.riskTier !== riskFilter) return false;
+        if (ageFilter !== 'ALL' && s.ageWindow !== ageFilter) return false;
+        if (s.durationMs < minDurFilter) return false;
+        return true;
+      });
+
+      const sortBy = document.getElementById('sortSelect').value;
+      const riskWeight = { High: 3, Moderate: 2, Low: 1 };
+
+      filteredStrikes.sort((a, b) => {
+        if (sortBy === 'risk_dur') {
+          if (riskWeight[b.riskTier] !== riskWeight[a.riskTier]) {
+            return riskWeight[b.riskTier] - riskWeight[a.riskTier];
+          }
+          return b.durationMs - a.durationMs;
+        }
+        if (sortBy === 'dur_desc') return b.durationMs - a.durationMs;
+        if (sortBy === 'age_asc') return a.ageHours - b.ageHours;
+        if (sortBy === 'age_desc') return b.ageHours - a.ageHours;
+        return 0;
+      });
+
+      document.getElementById('resultCount').innerText =
+        `${filteredStrikes.length} Target${filteredStrikes.length === 1 ? '' : 's'} Shown`;
+
+      const tbody = document.getElementById('strikeTableBody');
+      if (filteredStrikes.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="5" class="empty-state">No lightning strikes match the active filters.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = filteredStrikes.map((s, i) => {
+        const badgeClass = s.riskTier === 'High' ? 'badge-high' : (s.riskTier === 'Moderate' ? 'badge-mod' : 'badge-low');
+        const isPrime = s.ageWindow === '24-48h';
+        const coordStr = `${s.lat.toFixed(4)}, ${s.lon.toFixed(4)}`;
+        return `
+          <tr>
+            <td><span class="badge ${badgeClass}">${s.riskTier}</span></td>
+            <td>
+              <strong>${s.ageHours.toFixed(1)}h</strong><br>
+              <span class="age-tag ${isPrime ? 'prime' : ''}">${s.ageWindow}</span>
+            </td>
+            <td><strong>${Math.round(s.durationMs)} ms</strong></td>
+            <td>${s.rainIn.toFixed(2)}"</td>
+            <td class="coord-cell">
+              ${coordStr}<br>
+              <button class="copy-btn" onclick="copyCoords('${coordStr}', this)">Copy</button>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function copyCoords(text, btn) {
+      navigator.clipboard.writeText(text).then(() => {
+        const orig = btn.innerText;
+        btn.innerText = 'Copied!';
+        btn.classList.add('copied');
+        setTimeout(() => {
+          btn.innerText = orig;
+          btn.classList.remove('copied');
+        }, 1500);
+      });
+    }
+
+    function triggerDownload(content, filename, mimeType) {
+      if (filteredStrikes.length === 0) {
+        alert('No strikes currently filtered to export.');
+        return;
+      }
+      const blob = new Blob([content], { type: mimeType });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    }
+
+    function getTimestampTag() {
+      return new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-');
+    }
+
+    function exportGeoJSON() {
+      const fc = {
+        type: 'FeatureCollection',
+        features: filteredStrikes.map(s => ({
+          type: 'Feature',
+          geometry: {
+            type: 'Point',
+            coordinates: [s.lon, s.lat]
+          },
+          properties: {
+            Sleeper_Risk: s.riskFull,
+            Risk_Tier: s.riskTier,
+            Age_Hours: s.ageHours,
+            Age_Window: s.ageWindow,
+            Duration_ms: s.durationMs,
+            Rain_24h_in: s.rainIn,
+            Strike_Time_UTC: s.timeUtc,
+            Latitude: s.lat,
+            Longitude: s.lon
+          }
+        }))
+      };
+      triggerDownload(
+        JSON.stringify(fc, null, 2),
+        `CO_Sleeper_Lightning_${getTimestampTag()}.geojson`,
+        'application/geo+json'
+      );
+    }
+
+    function escapeXml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function exportKML() {
+      const placemarks = filteredStrikes.map((s, idx) => {
+        const styleId = s.riskTier === 'High' ? '#highRisk' : (s.riskTier === 'Moderate' ? '#modRisk' : '#lowRisk');
+        const name = `${s.riskTier} Risk | ${Math.round(s.durationMs)}ms | ${s.ageWindow}`;
+        const desc = [
+          `Sleeper Risk: ${s.riskFull}`,
+          `Age: ${s.ageHours.toFixed(1)} hrs (${s.ageWindow})`,
+          `Duration: ${s.durationMs} ms`,
+          `24h MRMS Rain: ${s.rainIn.toFixed(2)} in`,
+          `Strike Time (UTC): ${s.timeUtc}`,
+          `Coordinates: ${s.lat.toFixed(5)}, ${s.lon.toFixed(5)}`
+        ].join('\n');
+
+        return `
+    <Placemark>
+      <name>${escapeXml(name)}</name>
+      <description>${escapeXml(desc)}</description>
+      <styleUrl>${styleId}</styleUrl>
+      <Point>
+        <coordinates>${s.lon},${s.lat},0</coordinates>
+      </Point>
+    </Placemark>`;
+      }).join('');
+
+      const kml = `<?xml version="1.0" encoding="UTF-8"?>
+<kml xmlns="http://www.opengis.net/kml/2.2">
+  <Document>
+    <name>Colorado MMA Sleeper Lightning Targets</name>
+    <Style id="highRisk">
+      <IconStyle><color>ff2626dc</color><scale>1.1</scale></IconStyle>
+    </Style>
+    <Style id="modRisk">
+      <IconStyle><color>ff0b9ef5</color><scale>1.0</scale></IconStyle>
+    </Style>
+    <Style id="lowRisk">
+      <IconStyle><color>ff8b7464</color><scale>0.9</scale></IconStyle>
+    </Style>${placemarks}
+  </Document>
+</kml>`;
+
+      triggerDownload(
+        kml,
+        `CO_Sleeper_Lightning_${getTimestampTag()}.kml`,
+        'application/vnd.google-earth.kml+xml'
+      );
+    }
+
+    function exportCSV() {
+      const header = 'Latitude,Longitude,Strike_Time_UTC,Age_Hours,Age_Window,Duration_ms,Rain_24h_in,Sleeper_Risk';
+      const rows = filteredStrikes.map(s =>
+        `${s.lat},${s.lon},"${s.timeUtc}",${s.ageHours},"${s.ageWindow}",${s.durationMs},${s.rainIn},"${s.riskFull}"`
+      );
+      triggerDownload(
+        [header, ...rows].join('\n'),
+        `CO_Sleeper_Lightning_${getTimestampTag()}.csv`,
+        'text/csv'
+      );
+    }
+
+    loadData();
+  </script>
+</body>
+</html>
