@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Colorado MMA Sleeper Lightning Dispatch</title>
+  <title>MMA Lightning Intel</title>
   <style>
     :root {
       --primary: #14532d;
@@ -13,15 +13,12 @@
       --border: #e2e8f0;
       --text: #1e293b;
       --muted: #64748b;
-      --high-bg: #fef2f2;
-      --high-text: #b91c1c;
-      --high-border: #fecaca;
-      --mod-bg: #fffbeb;
-      --mod-text: #b45309;
-      --mod-border: #fde68a;
-      --low-bg: #f1f5f9;
-      --low-text: #475569;
-      --low-border: #cbd5e1;
+      --dry-bg: #fff7ed;
+      --dry-text: #c2410c;
+      --dry-border: #fed7aa;
+      --wet-bg: #f1f5f9;
+      --wet-text: #475569;
+      --wet-border: #cbd5e1;
     }
 
     * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -78,8 +75,8 @@
       padding: 8px;
       text-align: center;
     }
-    .kpi-card.high { border-top: 3px solid #dc2626; }
-    .kpi-card.prime { border-top: 3px solid #f59e0b; }
+    .kpi-card.dry { border-top: 3px solid #ea580c; }
+    .kpi-card.prime { border-top: 3px solid #0284c7; }
     .kpi-card.dur { border-top: 3px solid var(--primary); }
     .kpi-label {
       font-size: 10px;
@@ -93,8 +90,8 @@
       font-weight: 800;
       margin-top: 2px;
     }
-    .kpi-card.high .kpi-val { color: #dc2626; }
-    .kpi-card.prime .kpi-val { color: #d97706; }
+    .kpi-card.dry .kpi-val { color: #ea580c; }
+    .kpi-card.prime .kpi-val { color: #0284c7; }
     .kpi-card.dur .kpi-val { color: var(--primary); }
 
     /* Filter Sections */
@@ -195,17 +192,16 @@
     tr:hover td { background: #f8fafc; }
 
     /* Badges & Buttons */
-    .badge {
+    .rain-badge {
       display: inline-block;
       padding: 2px 6px;
       border-radius: 4px;
-      font-size: 10px;
+      font-size: 11px;
       font-weight: 700;
       white-space: nowrap;
     }
-    .badge-high { background: var(--high-bg); color: var(--high-text); border: 1px solid var(--high-border); }
-    .badge-mod  { background: var(--mod-bg); color: var(--mod-text); border: 1px solid var(--mod-border); }
-    .badge-low  { background: var(--low-bg); color: var(--low-text); border: 1px solid var(--low-border); }
+    .rain-dry { background: var(--dry-bg); color: var(--dry-text); border: 1px solid var(--dry-border); }
+    .rain-wet { background: var(--wet-bg); color: var(--wet-text); border: 1px solid var(--wet-border); }
 
     .age-tag {
       display: inline-block;
@@ -217,7 +213,7 @@
       color: #334155;
       margin-top: 2px;
     }
-    .age-tag.prime { background: #fee2e2; color: #b91c1c; }
+    .age-tag.window-24-48 { background: #e0f2fe; color: #0369a1; }
 
     .coord-cell {
       font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
@@ -248,6 +244,7 @@
       border: 1px solid var(--border);
       border-radius: 6px;
       padding: 10px;
+      margin-bottom: 8px;
     }
     .export-title {
       font-size: 11px;
@@ -273,10 +270,15 @@
       text-align: center;
     }
     .export-btn:hover { background: var(--primary-light); }
-    .export-btn.secondary {
-      background: #334155;
-    }
+    .export-btn.secondary { background: #334155; }
     .export-btn.secondary:hover { background: #1e293b; }
+
+    .source-note {
+      font-size: 10.5px;
+      color: var(--muted);
+      line-height: 1.35;
+      padding: 0 2px;
+    }
 
     .empty-state {
       text-align: center;
@@ -289,21 +291,21 @@
 
   <div class="header">
     <div>
-      <h1>MMA Sleeper Lightning Dispatch</h1>
-      <div class="header-meta" id="lastUpdated">Loading latest GLM + MRMS feed...</div>
+      <h1>MMA Lightning Intel</h1>
+      <div class="header-meta" id="lastUpdated">Loading NOAA satellite &amp; radar feed...</div>
     </div>
     <button class="refresh-btn" onclick="loadData()">↻ Refresh</button>
   </div>
 
   <!-- Summary KPIs -->
   <div class="kpi-grid">
-    <div class="kpi-card high">
-      <div class="kpi-label">High Risk (Dry)</div>
-      <div class="kpi-val" id="kpiHigh">--</div>
+    <div class="kpi-card dry">
+      <div class="kpi-label">Dry (≤ 0.10" Rain)</div>
+      <div class="kpi-val" id="kpiDry">--</div>
     </div>
     <div class="kpi-card prime">
-      <div class="kpi-label">Prime (24–48h)</div>
-      <div class="kpi-val" id="kpiPrime">--</div>
+      <div class="kpi-label">Age 24–48h</div>
+      <div class="kpi-val" id="kpiMidAge">--</div>
     </div>
     <div class="kpi-card dur">
       <div class="kpi-label">Max Duration</div>
@@ -314,17 +316,17 @@
   <!-- Interactive Filters -->
   <div class="filter-box">
     <div class="filter-group">
-      <div class="filter-title">Holdover Risk (24h Rain)</div>
-      <div class="pill-row" id="riskPills">
-        <button class="pill active" data-val="ALL" onclick="setRiskFilter('ALL', this)">All Strikes</button>
-        <button class="pill" data-val="High" onclick="setRiskFilter('High', this)">High (Dry ≤0.10")</button>
-        <button class="pill" data-val="Moderate" onclick="setRiskFilter('Moderate', this)">Moderate (0.11–0.25")</button>
-        <button class="pill" data-val="Low" onclick="setRiskFilter('Low', this)">Low (>0.25")</button>
+      <div class="filter-title">24-Hr Radar Rain (NOAA)</div>
+      <div class="pill-row" id="rainPills">
+        <button class="pill active" data-val="ALL" onclick="setRainFilter('ALL', this)">All Strikes</button>
+        <button class="pill" data-val="DRY" onclick="setRainFilter('DRY', this)">≤ 0.10" (Dry)</button>
+        <button class="pill" data-val="LIGHT" onclick="setRainFilter('LIGHT', this)">0.11–0.25"</button>
+        <button class="pill" data-val="WET" onclick="setRainFilter('WET', this)">&gt; 0.25"</button>
       </div>
     </div>
 
     <div class="filter-group">
-      <div class="filter-title">Strike Age Window</div>
+      <div class="filter-title">Strike Age</div>
       <div class="pill-row" id="agePills">
         <button class="pill active" data-val="ALL" onclick="setAgeFilter('ALL', this)">All (0–72h)</button>
         <button class="pill" data-val="0-12h" onclick="setAgeFilter('0-12h', this)">0–12h</button>
@@ -335,21 +337,21 @@
     </div>
 
     <div class="filter-group">
-      <div class="filter-title">Min Continuing Current Duration</div>
+      <div class="filter-title">Strike Duration (Milliseconds)</div>
       <div class="pill-row" id="durPills">
         <button class="pill active" data-val="40" onclick="setDurFilter(40, this)">≥ 40 ms (All)</button>
-        <button class="pill" data-val="75" onclick="setDurFilter(75, this)">≥ 75 ms</button>
-        <button class="pill" data-val="100" onclick="setDurFilter(100, this)">≥ 100 ms (Severe)</button>
+        <button class="pill" data-val="150" onclick="setDurFilter(150, this)">≥ 150 ms</button>
+        <button class="pill" data-val="300" onclick="setDurFilter(300, this)">≥ 300 ms</button>
       </div>
     </div>
   </div>
 
   <!-- Sortable Strike Table -->
   <div class="table-header-bar">
-    <span id="resultCount">0 Targets Shown</span>
+    <span id="resultCount">0 Strikes Shown</span>
     <select class="sort-select" id="sortSelect" onchange="renderTable()">
-      <option value="risk_dur">Sort: Highest Risk & Duration</option>
       <option value="dur_desc">Sort: Longest Duration (ms)</option>
+      <option value="rain_asc">Sort: Driest First (24h Rain)</option>
       <option value="age_asc">Sort: Newest Strikes First</option>
       <option value="age_desc">Sort: Oldest Strikes First</option>
     </select>
@@ -359,7 +361,6 @@
     <table>
       <thead>
         <tr>
-          <th>Risk</th>
           <th>Age</th>
           <th>Duration</th>
           <th>24h Rain</th>
@@ -367,19 +368,23 @@
         </tr>
       </thead>
       <tbody id="strikeTableBody">
-        <tr><td colspan="5" class="empty-state">Loading lightning records...</td></tr>
+        <tr><td colspan="4" class="empty-state">Loading lightning records...</td></tr>
       </tbody>
     </table>
   </div>
 
   <!-- Spatial Export Panel -->
   <div class="export-box">
-    <div class="export-title">Export Filtered Targets for Flight / GIS</div>
+    <div class="export-title">Export Filtered Strikes for Flight / GIS</div>
     <div class="export-grid">
       <button class="export-btn" onclick="exportGeoJSON()">⬇ GeoJSON</button>
-      <button class="export-btn" onclick="exportKML()">⬇ KML (Google/Av)</button>
-      <button class="export-btn secondary" onclick="exportCSV()">⬇ CSV Table</button>
+      <button class="export-btn" onclick="exportKML()">⬇ KML</button>
+      <button class="export-btn secondary" onclick="exportCSV()">⬇ CSV</button>
     </div>
+  </div>
+
+  <div class="source-note">
+    <strong>Sources:</strong> Flash location, age, and duration from <strong>NOAA GOES-18 GLM</strong> (satellite optical sensor); 24-hour precipitation from <strong>NOAA MRMS</strong> (1 km radar &amp; gauge rainfall estimate). Polarity (+/−) is not measured by orbital optical sensors.
   </div>
 
   <script>
@@ -387,7 +392,7 @@
 
     let allStrikes = [];
     let filteredStrikes = [];
-    let riskFilter = 'ALL';
+    let rainFilter = 'ALL';
     let ageFilter = 'ALL';
     let minDurFilter = 40;
 
@@ -445,10 +450,6 @@
           const lon = parseFloat(cols[iLon]);
           if (isNaN(lat) || isNaN(lon)) continue;
 
-          let riskTier = 'Low';
-          if (riskStr.startsWith('High')) riskTier = 'High';
-          else if (riskStr.startsWith('Moderate')) riskTier = 'Moderate';
-
           parsed.push({
             lat,
             lon,
@@ -456,24 +457,22 @@
             ageHours: parseFloat(cols[iAgeH]) || 0,
             ageWindow: cols[iAgeW] || '',
             durationMs: parseFloat(cols[iDur]) || 0,
-            rainIn: parseFloat(cols[iRain]) || 0,
-            riskFull: riskStr,
-            riskTier
+            rainIn: parseFloat(cols[iRain]) || 0
           });
         }
 
         allStrikes = parsed;
         document.getElementById('lastUpdated').innerText =
-          `Updated ${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} • ${allStrikes.length} strikes ≥40ms`;
+          `Updated ${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} • ${allStrikes.length} strikes ≥40 ms`;
         updateDashboard();
       } catch (err) {
         document.getElementById('lastUpdated').innerText = `Error loading CSV: ${err.message}`;
       }
     }
 
-    function setRiskFilter(val, btn) {
-      riskFilter = val;
-      document.querySelectorAll('#riskPills .pill').forEach(p => p.classList.remove('active'));
+    function setRainFilter(val, btn) {
+      rainFilter = val;
+      document.querySelectorAll('#rainPills .pill').forEach(p => p.classList.remove('active'));
       btn.classList.add('active');
       renderTable();
     }
@@ -493,12 +492,12 @@
     }
 
     function updateDashboard() {
-      const highCount = allStrikes.filter(s => s.riskTier === 'High').length;
-      const primeCount = allStrikes.filter(s => s.ageWindow === '24-48h').length;
+      const dryCount = allStrikes.filter(s => s.rainIn <= 0.10).length;
+      const midAgeCount = allStrikes.filter(s => s.ageWindow === '24-48h').length;
       const maxDur = allStrikes.length ? Math.max(...allStrikes.map(s => s.durationMs)) : 0;
 
-      document.getElementById('kpiHigh').innerText = highCount;
-      document.getElementById('kpiPrime').innerText = primeCount;
+      document.getElementById('kpiDry').innerText = dryCount;
+      document.getElementById('kpiMidAge').innerText = midAgeCount;
       document.getElementById('kpiMaxDur').innerText = maxDur > 0 ? `${Math.round(maxDur)} ms` : '0 ms';
 
       renderTable();
@@ -506,50 +505,48 @@
 
     function renderTable() {
       filteredStrikes = allStrikes.filter(s => {
-        if (riskFilter !== 'ALL' && s.riskTier !== riskFilter) return false;
+        if (rainFilter === 'DRY' && s.rainIn > 0.10) return false;
+        if (rainFilter === 'LIGHT' && (s.rainIn <= 0.10 || s.rainIn > 0.25)) return false;
+        if (rainFilter === 'WET' && s.rainIn <= 0.25) return false;
         if (ageFilter !== 'ALL' && s.ageWindow !== ageFilter) return false;
         if (s.durationMs < minDurFilter) return false;
         return true;
       });
 
       const sortBy = document.getElementById('sortSelect').value;
-      const riskWeight = { High: 3, Moderate: 2, Low: 1 };
 
       filteredStrikes.sort((a, b) => {
-        if (sortBy === 'risk_dur') {
-          if (riskWeight[b.riskTier] !== riskWeight[a.riskTier]) {
-            return riskWeight[b.riskTier] - riskWeight[a.riskTier];
-          }
+        if (sortBy === 'dur_desc') return b.durationMs - a.durationMs;
+        if (sortBy === 'rain_asc') {
+          if (a.rainIn !== b.rainIn) return a.rainIn - b.rainIn;
           return b.durationMs - a.durationMs;
         }
-        if (sortBy === 'dur_desc') return b.durationMs - a.durationMs;
         if (sortBy === 'age_asc') return a.ageHours - b.ageHours;
         if (sortBy === 'age_desc') return b.ageHours - a.ageHours;
         return 0;
       });
 
       document.getElementById('resultCount').innerText =
-        `${filteredStrikes.length} Target${filteredStrikes.length === 1 ? '' : 's'} Shown`;
+        `${filteredStrikes.length} Strike${filteredStrikes.length === 1 ? '' : 's'} Shown`;
 
       const tbody = document.getElementById('strikeTableBody');
       if (filteredStrikes.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="5" class="empty-state">No lightning strikes match the active filters.</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="4" class="empty-state">No lightning strikes match the active filters.</td></tr>`;
         return;
       }
 
-      tbody.innerHTML = filteredStrikes.map((s, i) => {
-        const badgeClass = s.riskTier === 'High' ? 'badge-high' : (s.riskTier === 'Moderate' ? 'badge-mod' : 'badge-low');
-        const isPrime = s.ageWindow === '24-48h';
+      tbody.innerHTML = filteredStrikes.map(s => {
+        const isDry = s.rainIn <= 0.10;
+        const is24to48 = s.ageWindow === '24-48h';
         const coordStr = `${s.lat.toFixed(4)}, ${s.lon.toFixed(4)}`;
         return `
           <tr>
-            <td><span class="badge ${badgeClass}">${s.riskTier}</span></td>
             <td>
               <strong>${s.ageHours.toFixed(1)}h</strong><br>
-              <span class="age-tag ${isPrime ? 'prime' : ''}">${s.ageWindow}</span>
+              <span class="age-tag ${is24to48 ? 'window-24-48' : ''}">${s.ageWindow}</span>
             </td>
             <td><strong>${Math.round(s.durationMs)} ms</strong></td>
-            <td>${s.rainIn.toFixed(2)}"</td>
+            <td><span class="rain-badge ${isDry ? 'rain-dry' : 'rain-wet'}">${s.rainIn.toFixed(2)}"</span></td>
             <td class="coord-cell">
               ${coordStr}<br>
               <button class="copy-btn" onclick="copyCoords('${coordStr}', this)">Copy</button>
@@ -601,8 +598,6 @@
             coordinates: [s.lon, s.lat]
           },
           properties: {
-            Sleeper_Risk: s.riskFull,
-            Risk_Tier: s.riskTier,
             Age_Hours: s.ageHours,
             Age_Window: s.ageWindow,
             Duration_ms: s.durationMs,
@@ -615,7 +610,7 @@
       };
       triggerDownload(
         JSON.stringify(fc, null, 2),
-        `CO_Sleeper_Lightning_${getTimestampTag()}.geojson`,
+        `CO_MMA_Lightning_${getTimestampTag()}.geojson`,
         'application/geo+json'
       );
     }
@@ -629,14 +624,13 @@
     }
 
     function exportKML() {
-      const placemarks = filteredStrikes.map((s, idx) => {
-        const styleId = s.riskTier === 'High' ? '#highRisk' : (s.riskTier === 'Moderate' ? '#modRisk' : '#lowRisk');
-        const name = `${s.riskTier} Risk | ${Math.round(s.durationMs)}ms | ${s.ageWindow}`;
+      const placemarks = filteredStrikes.map(s => {
+        const styleId = s.rainIn <= 0.10 ? '#dryStrike' : '#wetStrike';
+        const name = `${Math.round(s.durationMs)} ms | Age ${s.ageHours.toFixed(1)}h | ${s.rainIn.toFixed(2)}" rain`;
         const desc = [
-          `Sleeper Risk: ${s.riskFull}`,
           `Age: ${s.ageHours.toFixed(1)} hrs (${s.ageWindow})`,
-          `Duration: ${s.durationMs} ms`,
-          `24h MRMS Rain: ${s.rainIn.toFixed(2)} in`,
+          `Flash Duration: ${s.durationMs} ms`,
+          `24h NOAA MRMS Rain: ${s.rainIn.toFixed(2)} in`,
           `Strike Time (UTC): ${s.timeUtc}`,
           `Coordinates: ${s.lat.toFixed(5)}, ${s.lon.toFixed(5)}`
         ].join('\n');
@@ -655,34 +649,31 @@
       const kml = `<?xml version="1.0" encoding="UTF-8"?>
 <kml xmlns="http://www.opengis.net/kml/2.2">
   <Document>
-    <name>Colorado MMA Sleeper Lightning Targets</name>
-    <Style id="highRisk">
-      <IconStyle><color>ff2626dc</color><scale>1.1</scale></IconStyle>
+    <name>Colorado MMA Lightning Intel</name>
+    <Style id="dryStrike">
+      <IconStyle><color>ff0c58ea</color><scale>1.1</scale></IconStyle>
     </Style>
-    <Style id="modRisk">
-      <IconStyle><color>ff0b9ef5</color><scale>1.0</scale></IconStyle>
-    </Style>
-    <Style id="lowRisk">
-      <IconStyle><color>ff8b7464</color><scale>0.9</scale></IconStyle>
+    <Style id="wetStrike">
+      <IconStyle><color>ff8b7464</color><scale>0.95</scale></IconStyle>
     </Style>${placemarks}
   </Document>
 </kml>`;
 
       triggerDownload(
         kml,
-        `CO_Sleeper_Lightning_${getTimestampTag()}.kml`,
+        `CO_MMA_Lightning_${getTimestampTag()}.kml`,
         'application/vnd.google-earth.kml+xml'
       );
     }
 
     function exportCSV() {
-      const header = 'Latitude,Longitude,Strike_Time_UTC,Age_Hours,Age_Window,Duration_ms,Rain_24h_in,Sleeper_Risk';
+      const header = 'Latitude,Longitude,Strike_Time_UTC,Age_Hours,Age_Window,Duration_ms,Rain_24h_in';
       const rows = filteredStrikes.map(s =>
-        `${s.lat},${s.lon},"${s.timeUtc}",${s.ageHours},"${s.ageWindow}",${s.durationMs},${s.rainIn},"${s.riskFull}"`
+        `${s.lat},${s.lon},"${s.timeUtc}",${s.ageHours},"${s.ageWindow}",${s.durationMs},${s.rainIn}`
       );
       triggerDownload(
         [header, ...rows].join('\n'),
-        `CO_Sleeper_Lightning_${getTimestampTag()}.csv`,
+        `CO_MMA_Lightning_${getTimestampTag()}.csv`,
         'text/csv'
       );
     }
