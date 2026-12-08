@@ -1,2 +1,2 @@
 Strike_Time_UTC,Latitude,Longitude,Age_Hours,Age_Window,Duration_ms,Rain_24h_in,Sleeper_Risk
-2026-12-07 23:28 UTC,37.3974,-102.9963,2.0,0-12h,91.2,0.0,High (Dry <= 0.10 in)
+2026-12-07 23:28 UTC,37.3974,-102.9963,23.8,12-24h,91.2,0.0,High (Dry <= 0.10 in)
