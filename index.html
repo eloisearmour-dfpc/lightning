@@ -1,0 +1,1065 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Colorado MMA Lightning Intel</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <style>
+    :root {
+      --primary: #14532d;
+      --primary-hover: #166534;
+      --bg: #f1f5f9;
+      --surface: #ffffff;
+      --border: #cbd5e1;
+      --border-light: #e2e8f0;
+      --text: #0f172a;
+      --muted: #64748b;
+      --dry-bg: #fff7ed;
+      --dry-text: #c2410c;
+      --dry-border: #fed7aa;
+      --wet-bg: #f1f5f9;
+      --wet-text: #475569;
+      --wet-border: #cbd5e1;
+      --row-selected: #ecfdf5;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      font-size: 13px;
+    }
+
+    /* Top App Bar */
+    .topbar {
+      height: 48px;
+      background: var(--primary);
+      color: #ffffff;
+      padding: 0 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-shrink: 0;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.15);
+      z-index: 1000;
+    }
+    .topbar-left {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .topbar h1 {
+      font-size: 16px;
+      font-weight: 700;
+      letter-spacing: 0.2px;
+    }
+    .status-pill {
+      background: rgba(255,255,255,0.14);
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-size: 11.5px;
+      color: #e2e8f0;
+    }
+    .topbar-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .top-btn {
+      background: rgba(255,255,255,0.15);
+      color: #ffffff;
+      border: 1px solid rgba(255,255,255,0.28);
+      padding: 5px 10px;
+      border-radius: 4px;
+      font-size: 11.5px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .top-btn:hover { background: rgba(255,255,255,0.25); }
+
+    /* Main Split Workspace */
+    .workspace {
+      display: flex;
+      flex: 1;
+      height: calc(100vh - 48px);
+      overflow: hidden;
+    }
+
+    /* Left Map Pane */
+    .map-pane {
+      flex: 1;
+      position: relative;
+      height: 100%;
+    }
+    #mainMap {
+      width: 100%;
+      height: 100%;
+      z-index: 1;
+    }
+
+    /* Floating Map Controls */
+    .map-toolbar {
+      position: absolute;
+      top: 12px;
+      right: 12px;
+      z-index: 500;
+      background: rgba(255,255,255,0.96);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 6px;
+      display: flex;
+      gap: 5px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.12);
+    }
+    .map-tool-btn {
+      padding: 5px 10px;
+      font-size: 11.5px;
+      font-weight: 600;
+      border: 1px solid var(--border-light);
+      background: #f8fafc;
+      color: var(--text);
+      border-radius: 4px;
+      cursor: pointer;
+    }
+    .map-tool-btn:hover { background: #e2e8f0; }
+    .map-tool-btn.active {
+      background: var(--primary);
+      color: #ffffff;
+      border-color: var(--primary);
+    }
+
+    .map-legend {
+      position: absolute;
+      bottom: 22px;
+      left: 12px;
+      z-index: 500;
+      background: rgba(255,255,255,0.95);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 8px 12px;
+      font-size: 11.5px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.12);
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .legend-title {
+      font-size: 10px;
+      font-weight: 700;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: 2px;
+    }
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      font-weight: 500;
+    }
+    .dot {
+      width: 11px;
+      height: 11px;
+      border-radius: 50%;
+      display: inline-block;
+      border: 1px solid #1e293b;
+    }
+
+    /* Right Control & Table Sidebar */
+    .sidebar {
+      width: 430px;
+      max-width: 100%;
+      background: var(--bg);
+      border-left: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      height: 100%;
+      overflow-y: auto;
+      padding: 12px;
+      gap: 10px;
+      flex-shrink: 0;
+    }
+
+    .panel {
+      background: var(--surface);
+      border: 1px solid var(--border-light);
+      border-radius: 6px;
+      padding: 10px 12px;
+    }
+
+    .filter-group { margin-bottom: 10px; }
+    .filter-group:last-child { margin-bottom: 0; }
+    .filter-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 10.5px;
+      font-weight: 700;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: 5px;
+    }
+    .filter-hint {
+      font-size: 10px;
+      font-weight: 500;
+      text-transform: none;
+      color: #94a3b8;
+    }
+    .pill-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+    }
+    .pill {
+      padding: 4px 8px;
+      font-size: 11px;
+      font-weight: 600;
+      border-radius: 4px;
+      border: 1px solid var(--border);
+      background: #f8fafc;
+      color: var(--text);
+      cursor: pointer;
+      transition: all 0.12s;
+    }
+    .pill:hover { background: #e2e8f0; }
+    .pill.active {
+      background: var(--primary);
+      color: #ffffff;
+      border-color: var(--primary);
+    }
+
+    /* Table Section */
+    .table-panel {
+      background: var(--surface);
+      border: 1px solid var(--border-light);
+      border-radius: 6px;
+      display: flex;
+      flex-direction: column;
+      flex: 1;
+      min-height: 240px;
+      overflow: hidden;
+    }
+    .table-bar {
+      padding: 8px 10px;
+      background: #f8fafc;
+      border-bottom: 1px solid var(--border-light);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .table-bar span {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+    .sort-select {
+      font-size: 11px;
+      padding: 3px 6px;
+      border-radius: 4px;
+      border: 1px solid var(--border);
+      background: #ffffff;
+      color: var(--text);
+    }
+    .table-scroll {
+      overflow-y: auto;
+      flex: 1;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      text-align: left;
+    }
+    th {
+      position: sticky;
+      top: 0;
+      background: #f1f5f9;
+      font-size: 10px;
+      font-weight: 700;
+      text-transform: uppercase;
+      color: var(--muted);
+      padding: 7px 8px;
+      border-bottom: 1px solid var(--border);
+      z-index: 2;
+    }
+    td {
+      padding: 7px 8px;
+      border-bottom: 1px solid var(--border-light);
+      vertical-align: middle;
+      font-size: 12px;
+    }
+    tbody tr { cursor: pointer; }
+    tbody tr:hover td { background: #f8fafc; }
+    tbody tr.selected-row td {
+      background: var(--row-selected);
+      border-top: 1px solid #86efac;
+      border-bottom: 1px solid #86efac;
+    }
+
+    .rain-badge {
+      display: inline-block;
+      padding: 2px 6px;
+      border-radius: 4px;
+      font-size: 11px;
+      font-weight: 700;
+    }
+    .rain-dry { background: var(--dry-bg); color: var(--dry-text); border: 1px solid var(--dry-border); }
+    .rain-wet { background: var(--wet-bg); color: var(--wet-text); border: 1px solid var(--wet-border); }
+
+    .age-tag {
+      display: inline-block;
+      font-size: 10px;
+      font-weight: 700;
+      padding: 1px 5px;
+      border-radius: 3px;
+      background: #e2e8f0;
+      color: #334155;
+      margin-top: 2px;
+    }
+    .age-tag.window-24-48 { background: #e0f2fe; color: #0369a1; }
+
+    .dur-sub {
+      display: block;
+      font-size: 10px;
+      color: var(--muted);
+    }
+
+    .coord-cell {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 11px;
+    }
+    .copy-btn {
+      display: inline-block;
+      margin-top: 3px;
+      padding: 2px 6px;
+      font-size: 10px;
+      font-weight: 600;
+      border: 1px solid var(--border);
+      background: #ffffff;
+      border-radius: 3px;
+      cursor: pointer;
+    }
+    .copy-btn:hover { background: #f1f5f9; }
+    .copy-btn.copied {
+      background: #16a34a;
+      color: #ffffff;
+      border-color: #16a34a;
+    }
+
+    /* Export Panel */
+    .export-title {
+      font-size: 10.5px;
+      font-weight: 700;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: 6px;
+    }
+    .export-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+    }
+    .export-btn {
+      background: var(--primary);
+      color: #ffffff;
+      border: none;
+      border-radius: 4px;
+      padding: 8px 6px;
+      font-size: 11.5px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .export-btn:hover { background: var(--primary-hover); }
+    .export-btn.secondary { background: #334155; }
+    .export-btn.secondary:hover { background: #1e293b; }
+
+    .footer-note {
+      font-size: 10.5px;
+      color: var(--muted);
+      line-height: 1.35;
+    }
+
+    .empty-state {
+      text-align: center;
+      padding: 28px 12px;
+      color: var(--muted);
+    }
+
+    /* Info Modal */
+    .modal-backdrop {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.55);
+      z-index: 2000;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+    .modal-card {
+      background: #ffffff;
+      border-radius: 8px;
+      max-width: 580px;
+      width: 100%;
+      max-height: 85vh;
+      overflow-y: auto;
+      padding: 20px 24px;
+      box-shadow: 0 10px 25px rgba(0,0,0,0.2);
+    }
+    .modal-card h2 {
+      font-size: 16px;
+      color: var(--primary);
+      margin-bottom: 10px;
+      border-bottom: 1px solid var(--border-light);
+      padding-bottom: 6px;
+    }
+    .modal-card h3 {
+      font-size: 12px;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin: 12px 0 4px 0;
+    }
+    .modal-card p, .modal-card li {
+      font-size: 12.5px;
+      color: #334155;
+      line-height: 1.45;
+    }
+    .modal-card ul {
+      padding-left: 18px;
+      margin-top: 4px;
+    }
+    .modal-card li { margin-bottom: 6px; }
+    .close-modal-btn {
+      margin-top: 14px;
+      background: var(--primary);
+      color: #ffffff;
+      border: none;
+      padding: 8px 14px;
+      border-radius: 4px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    @media (max-width: 860px) {
+      body { height: auto; overflow: auto; }
+      .workspace { flex-direction: column; height: auto; }
+      .map-pane { height: 420px; }
+      .sidebar { width: 100%; height: auto; border-left: none; border-top: 1px solid var(--border); }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Top Header -->
+  <header class="topbar">
+    <div class="topbar-left">
+      <h1>Colorado MMA Lightning Intel</h1>
+      <span class="status-pill" id="lastUpdated">Loading NOAA satellite &amp; radar feed...</span>
+    </div>
+    <div class="topbar-actions">
+      <button class="top-btn" onclick="openInfoModal()">About &amp; Limitations</button>
+      <button class="top-btn" onclick="loadData()">↻ Refresh</button>
+    </div>
+  </header>
+
+  <!-- Split Screen Workspace -->
+  <div class="workspace">
+    <!-- Left Map Pane -->
+    <div class="map-pane">
+      <div class="map-toolbar">
+        <button class="map-tool-btn active" id="btnTopo" onclick="setBasemap('topo')">Topo</button>
+        <button class="map-tool-btn" id="btnSat" onclick="setBasemap('sat')">Satellite</button>
+        <button class="map-tool-btn active" id="btnCounties" onclick="toggleCounties()">CO Counties</button>
+        <button class="map-tool-btn" onclick="fitMapToFiltered()">Reset Extent</button>
+      </div>
+
+      <div id="mainMap"></div>
+
+      <div class="map-legend">
+        <div class="legend-title">24-Hr Radar Rain (NOAA MRMS)</div>
+        <div class="legend-item"><span class="dot" style="background:#ea580c;"></span> ≤ 0.10" (Dry)</div>
+        <div class="legend-item"><span class="dot" style="background:#64748b;"></span> &gt; 0.10" (Measurable Rain)</div>
+        <div class="legend-item"><span class="dot" style="background:#16a34a;"></span> Selected Target</div>
+      </div>
+    </div>
+
+    <!-- Right Filter, Target List & Export Sidebar -->
+    <aside class="sidebar">
+      <div class="panel">
+        <div class="filter-group">
+          <div class="filter-header">
+            <span>Strike Duration (Milliseconds)</span>
+            <span class="filter-hint">Multi-select</span>
+          </div>
+          <div class="pill-row" id="durPills">
+            <button class="pill" data-val="ALL" onclick="toggleDurAll()">All Durations</button>
+            <button class="pill" data-val="SHORT" onclick="toggleDurPill('SHORT')">Short (&lt; 40 ms)</button>
+            <button class="pill active" data-val="LONG" onclick="toggleDurPill('LONG')">Long (40–150 ms)</button>
+            <button class="pill active" data-val="EXTENDED" onclick="toggleDurPill('EXTENDED')">Extended (&gt; 150 ms)</button>
+          </div>
+        </div>
+
+        <div class="filter-group">
+          <div class="filter-header">
+            <span>24-Hr Radar Rain (NOAA)</span>
+            <span class="filter-hint">Multi-select</span>
+          </div>
+          <div class="pill-row" id="rainPills">
+            <button class="pill active" data-val="ALL" onclick="toggleRainAll()">All</button>
+            <button class="pill" data-val="DRY" onclick="toggleRainPill('DRY')">≤ 0.10" (Dry)</button>
+            <button class="pill" data-val="LIGHT" onclick="toggleRainPill('LIGHT')">0.11–0.25"</button>
+            <button class="pill" data-val="WET" onclick="toggleRainPill('WET')">&gt; 0.25"</button>
+          </div>
+        </div>
+
+        <div class="filter-group">
+          <div class="filter-header">
+            <span>Strike Age (Rolling 72h)</span>
+            <span class="filter-hint">Multi-select</span>
+          </div>
+          <div class="pill-row" id="agePills">
+            <button class="pill active" data-val="ALL" onclick="toggleAgeAll()">All (0–72h)</button>
+            <button class="pill" data-val="0-12h" onclick="toggleAgePill('0-12h')">0–12h</button>
+            <button class="pill" data-val="12-24h" onclick="toggleAgePill('12-24h')">12–24h</button>
+            <button class="pill" data-val="24-48h" onclick="toggleAgePill('24-48h')">24–48h</button>
+            <button class="pill" data-val="48-72h" onclick="toggleAgePill('48-72h')">48–72h</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Sortable Strike List -->
+      <div class="table-panel">
+        <div class="table-bar">
+          <span id="resultCount">0 Strikes Shown</span>
+          <select class="sort-select" id="sortSelect" onchange="renderDashboard(false)">
+            <option value="dur_desc">Sort: Longest Duration (ms)</option>
+            <option value="rain_asc">Sort: Driest First (24h Rain)</option>
+            <option value="age_asc">Sort: Newest Strikes First</option>
+            <option value="age_desc">Sort: Oldest Strikes First</option>
+          </select>
+        </div>
+        <div class="table-scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>Age</th>
+                <th>Duration</th>
+                <th>24h Rain</th>
+                <th>Coordinates</th>
+              </tr>
+            </thead>
+            <tbody id="strikeTableBody">
+              <tr><td colspan="4" class="empty-state">Loading lightning records...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Direct File Exports -->
+      <div class="panel">
+        <div class="export-title">Export Filtered Strikes</div>
+        <div class="export-grid">
+          <button class="export-btn" onclick="exportGeoJSON()">⬇ GeoJSON</button>
+          <button class="export-btn" onclick="exportKML()">⬇ KML</button>
+          <button class="export-btn secondary" onclick="exportCSV()">⬇ CSV</button>
+        </div>
+      </div>
+
+      <div class="footer-note">
+        <strong>Sources:</strong> Flash location, age, and optical duration from <strong>NOAA GOES-18/19 GLM</strong> (~8–14 km footprint); 24h precipitation from <strong>NOAA MRMS</strong> (1 km grid). Supplemental situational awareness only.
+      </div>
+    </aside>
+  </div>
+
+  <!-- Technical Basis & Limitations Modal -->
+  <div class="modal-backdrop" id="infoModal" onclick="if(event.target===this) closeInfoModal()">
+    <div class="modal-card">
+      <h2>MMA Lightning Intel: Purpose &amp; Operational Limitations</h2>
+      <p><strong>Purpose:</strong> Displays recent lightning activity across Colorado over a rolling 72-hour window alongside 24-hour radar-estimated rainfall to help prioritize reconnaissance flight grids and ground patrols.</p>
+
+      <h3>Why Flash Duration Matters</h3>
+      <ul>
+        <li><strong>Short-Duration Flashes (&lt; 40 ms):</strong> Brief, high-amperage return strokes with a lower per-strike ignition probability, though they still cause many wildfires in dry, fine fuels due to their high frequency.</li>
+        <li><strong>Long-Duration Flashes (≥ 40 ms):</strong> Often involve lower-amperage, sustained continuing current lasting tens to hundreds of milliseconds, transferring more heat into denser fuels and increasing the statistical probability of ignition or smoldering holdovers.</li>
+      </ul>
+
+      <h3>Operational Limitations</h3>
+      <ul>
+        <li><strong>Optical Duration vs. Ground Continuing Current:</strong> GOES-18/19 GLM is an orbital optical sensor, not a ground radio-frequency receiver. It measures <em>total optical flash duration</em> as a proxy for sustained discharge rather than direct electrical current hitting the ground.</li>
+        <li><strong>Total Lightning &amp; No Polarity (+/−):</strong> GLM detects light emitted through cloud tops, combining cloud-to-ground (CG) strikes with extensive horizontal in-cloud (IC) flashes, and cannot display whether a strike is positive or negative.</li>
+        <li><strong>Coarse Native Resolution (~8–14 km):</strong> Coordinates will not pinpoint a single tree; they are best used to identify drainages, ridges, or concentration areas warranting tighter grid lines or orbits.</li>
+        <li><strong>Precipitation &amp; Holdovers:</strong> Holdover fires occur under both dry conditions (≤ 0.10") and light-to-moderate rain (~0.15–0.25"), so raw rainfall totals are reported without subjective risk labels.</li>
+      </ul>
+
+      <button class="close-modal-btn" onclick="closeInfoModal()">Close</button>
+    </div>
+  </div>
+
+  <script>
+    const CSV_URL = 'https://eloisearmour-dfpc.github.io/lightning/sleeper_lightning.csv';
+    const CO_COUNTIES_URL = 'https://tigerweb.geo.census.gov/arcgis/rest/services/TIGERweb/State_County/MapServer/1/query?where=STATE%3D%2708%27&outFields=NAME&f=geojson';
+
+    let allStrikes = [];
+    let filteredStrikes = [];
+    let selectedStrikeId = null;
+
+    // Default duration filter: Long (40-150 ms) + Extended (>150 ms)
+    let selectedDurs = new Set(['LONG', 'EXTENDED']);
+    let selectedRains = new Set(); // empty = ALL
+    let selectedAges = new Set();  // empty = ALL
+
+    // Initialize Full-Height Map
+    const map = L.map('mainMap', { zoomControl: true }).setView([39.0, -105.5], 7);
+
+    const topoLayer = L.tileLayer(
+      'https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}',
+      { attribution: 'Esri, USGS, NOAA', maxZoom: 18 }
+    );
+    const satLayer = L.tileLayer(
+      'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+      { attribution: 'Esri, Maxar', maxZoom: 18 }
+    );
+    topoLayer.addTo(map);
+
+    let countiesLayer = null;
+    let countiesVisible = true;
+    let markersLayer = L.layerGroup().addTo(map);
+    let markerLookup = {};
+
+    // Load Colorado Counties GeoJSON Overlay
+    fetch(CO_COUNTIES_URL)
+      .then(r => r.json())
+      .then(geojson => {
+        countiesLayer = L.geoJSON(geojson, {
+          style: {
+            color: '#475569',
+            weight: 1.2,
+            opacity: 0.65,
+            fillOpacity: 0
+          },
+          onEachFeature: (feature, layer) => {
+            if (feature.properties && feature.properties.NAME) {
+              layer.bindTooltip(feature.properties.NAME + ' County', {
+                sticky: true,
+                direction: 'top',
+                opacity: 0.85
+              });
+            }
+          }
+        });
+        if (countiesVisible) countiesLayer.addTo(map);
+      })
+      .catch(() => { /* Optional reference layer */ });
+
+    function toggleCounties() {
+      countiesVisible = !countiesVisible;
+      document.getElementById('btnCounties').classList.toggle('active', countiesVisible);
+      if (!countiesLayer) return;
+      if (countiesVisible) countiesLayer.addTo(map);
+      else map.removeLayer(countiesLayer);
+    }
+
+    function setBasemap(type) {
+      if (type === 'topo') {
+        if (map.hasLayer(satLayer)) map.removeLayer(satLayer);
+        if (!map.hasLayer(topoLayer)) topoLayer.addTo(map);
+        document.getElementById('btnTopo').classList.add('active');
+        document.getElementById('btnSat').classList.remove('active');
+      } else {
+        if (map.hasLayer(topoLayer)) map.removeLayer(topoLayer);
+        if (!map.hasLayer(satLayer)) satLayer.addTo(map);
+        document.getElementById('btnSat').classList.add('active');
+        document.getElementById('btnTopo').classList.remove('active');
+      }
+    }
+
+    function openInfoModal() { document.getElementById('infoModal').style.display = 'flex'; }
+    function closeInfoModal() { document.getElementById('infoModal').style.display = 'none'; }
+
+    function parseCSVLine(line) {
+      const result = [];
+      let current = '';
+      let inQuotes = false;
+      for (let i = 0; i < line.length; i++) {
+        const ch = line[i];
+        if (ch === '"') {
+          inQuotes = !inQuotes;
+        } else if (ch === ',' && !inQuotes) {
+          result.push(current.trim());
+          current = '';
+        } else {
+          current += ch;
+        }
+      }
+      result.push(current.trim());
+      return result;
+    }
+
+    function getDurationBucket(ms) {
+      if (ms < 40) return 'SHORT';
+      if (ms <= 150) return 'LONG';
+      return 'EXTENDED';
+    }
+
+    function getRainBucket(rainIn) {
+      if (rainIn <= 0.10) return 'DRY';
+      if (rainIn <= 0.25) return 'LIGHT';
+      return 'WET';
+    }
+
+    async function loadData() {
+      try {
+        document.getElementById('lastUpdated').innerText = 'Refreshing feed...';
+        const res = await fetch(`${CSV_URL}?t=${Date.now()}`);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const text = await res.text();
+        const lines = text.split(/\r?\n/).filter(l => l.trim().length > 0);
+        if (lines.length < 2) {
+          allStrikes = [];
+          renderDashboard(true);
+          return;
+        }
+
+        const headers = parseCSVLine(lines[0]);
+        const idx = (name) => headers.findIndex(h => h.toLowerCase() === name.toLowerCase());
+
+        const iLat = idx('Latitude');
+        const iLon = idx('Longitude');
+        const iTime = idx('Strike_Time_UTC');
+        const iAgeH = idx('Age_Hours');
+        const iAgeW = idx('Age_Window');
+        const iDur = idx('Duration_ms');
+        const iRain = idx('Rain_24h_in');
+        const iRisk = idx('Sleeper_Risk');
+
+        const parsed = [];
+        for (let r = 1; r < lines.length; r++) {
+          const cols = parseCSVLine(lines[r]);
+          const riskStr = cols[iRisk] || '';
+          if (riskStr.includes('No Active Lightning')) continue;
+
+          const lat = parseFloat(cols[iLat]);
+          const lon = parseFloat(cols[iLon]);
+          if (isNaN(lat) || isNaN(lon)) continue;
+
+          const durationMs = parseFloat(cols[iDur]) || 0;
+          const rainIn = parseFloat(cols[iRain]) || 0;
+
+          parsed.push({
+            id: `strike_${r}_${lat.toFixed(4)}_${lon.toFixed(4)}`,
+            lat,
+            lon,
+            timeUtc: cols[iTime] || '',
+            ageHours: parseFloat(cols[iAgeH]) || 0,
+            ageWindow: cols[iAgeW] || '',
+            durationMs,
+            durBucket: getDurationBucket(durationMs),
+            rainIn,
+            rainBucket: getRainBucket(rainIn)
+          });
+        }
+
+        allStrikes = parsed;
+        document.getElementById('lastUpdated').innerText =
+          `Updated ${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} • ${allStrikes.length} total flashes (72h)`;
+        renderDashboard(true);
+      } catch (err) {
+        document.getElementById('lastUpdated').innerText = `Error loading CSV: ${err.message}`;
+      }
+    }
+
+    function syncPillUI(containerId, activeSet) {
+      const buttons = document.querySelectorAll(`#${containerId} .pill`);
+      buttons.forEach(btn => {
+        const val = btn.getAttribute('data-val');
+        if (val === 'ALL') {
+          btn.classList.toggle('active', activeSet.size === 0);
+        } else {
+          btn.classList.toggle('active', activeSet.has(val));
+        }
+      });
+    }
+
+    function toggleDurAll() { selectedDurs.clear(); syncPillUI('durPills', selectedDurs); renderDashboard(true); }
+    function toggleDurPill(val) {
+      if (selectedDurs.has(val)) selectedDurs.delete(val);
+      else selectedDurs.add(val);
+      syncPillUI('durPills', selectedDurs);
+      renderDashboard(true);
+    }
+
+    function toggleRainAll() { selectedRains.clear(); syncPillUI('rainPills', selectedRains); renderDashboard(true); }
+    function toggleRainPill(val) {
+      if (selectedRains.has(val)) selectedRains.delete(val);
+      else selectedRains.add(val);
+      syncPillUI('rainPills', selectedRains);
+      renderDashboard(true);
+    }
+
+    function toggleAgeAll() { selectedAges.clear(); syncPillUI('agePills', selectedAges); renderDashboard(true); }
+    function toggleAgePill(val) {
+      if (selectedAges.has(val)) selectedAges.delete(val);
+      else selectedAges.add(val);
+      syncPillUI('agePills', selectedAges);
+      renderDashboard(true);
+    }
+
+    function renderDashboard(fitBounds = false) {
+      filteredStrikes = allStrikes.filter(s => {
+        if (selectedDurs.size > 0 && !selectedDurs.has(s.durBucket)) return false;
+        if (selectedRains.size > 0 && !selectedRains.has(s.rainBucket)) return false;
+        if (selectedAges.size > 0 && !selectedAges.has(s.ageWindow)) return false;
+        return true;
+      });
+
+      const sortBy = document.getElementById('sortSelect').value;
+      filteredStrikes.sort((a, b) => {
+        if (sortBy === 'dur_desc') return b.durationMs - a.durationMs;
+        if (sortBy === 'rain_asc') {
+          if (a.rainIn !== b.rainIn) return a.rainIn - b.rainIn;
+          return b.durationMs - a.durationMs;
+        }
+        if (sortBy === 'age_asc') return a.ageHours - b.ageHours;
+        if (sortBy === 'age_desc') return b.ageHours - a.ageHours;
+        return 0;
+      });
+
+      document.getElementById('resultCount').innerText =
+        `${filteredStrikes.length} of ${allStrikes.length} Strikes Shown`;
+
+      renderTable();
+      renderMapMarkers(fitBounds);
+    }
+
+    function renderTable() {
+      const tbody = document.getElementById('strikeTableBody');
+      if (filteredStrikes.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="4" class="empty-state">No lightning strikes match the active filters.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = filteredStrikes.map(s => {
+        const isDry = s.rainIn <= 0.10;
+        const is24to48 = s.ageWindow === '24-48h';
+        const isSelected = s.id === selectedStrikeId;
+        const coordStr = `${s.lat.toFixed(4)}, ${s.lon.toFixed(4)}`;
+        const durLabel = s.durBucket === 'SHORT' ? 'Short' : (s.durBucket === 'EXTENDED' ? 'Extended' : 'Long');
+
+        return `
+          <tr id="row_${s.id}" class="${isSelected ? 'selected-row' : ''}" onclick="selectStrike('${s.id}')">
+            <td>
+              <strong>${s.ageHours.toFixed(1)}h</strong><br>
+              <span class="age-tag ${is24to48 ? 'window-24-48' : ''}">${s.ageWindow}</span>
+            </td>
+            <td>
+              <strong>${Math.round(s.durationMs)} ms</strong>
+              <span class="dur-sub">${durLabel}</span>
+            </td>
+            <td><span class="rain-badge ${isDry ? 'rain-dry' : 'rain-wet'}">${s.rainIn.toFixed(2)}"</span></td>
+            <td class="coord-cell">
+              ${coordStr}<br>
+              <button class="copy-btn" onclick="event.stopPropagation(); copyCoords('${coordStr}', this)">Copy</button>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function renderMapMarkers(fitBounds) {
+      markersLayer.clearLayers();
+      markerLookup = {};
+
+      filteredStrikes.forEach(s => {
+        const isDry = s.rainIn <= 0.10;
+        const isSelected = s.id === selectedStrikeId;
+        const radius = Math.min(12, Math.max(6, Math.round(s.durationMs / 75) + 5));
+
+        const marker = L.circleMarker([s.lat, s.lon], {
+          radius: isSelected ? radius + 3 : radius,
+          fillColor: isSelected ? '#16a34a' : (isDry ? '#ea580c' : '#64748b'),
+          color: isSelected ? '#ffffff' : '#0f172a',
+          weight: isSelected ? 2.5 : 1.2,
+          opacity: 1,
+          fillOpacity: 0.88
+        });
+
+        marker.bindPopup(`
+          <div style="font-size:12.5px; line-height:1.45;">
+            <strong>Duration:</strong> ${Math.round(s.durationMs)} ms<br>
+            <strong>Age:</strong> ${s.ageHours.toFixed(1)} hrs (${s.ageWindow})<br>
+            <strong>24h Radar Rain:</strong> ${s.rainIn.toFixed(2)}"<br>
+            <strong>Coords:</strong> ${s.lat.toFixed(4)}, ${s.lon.toFixed(4)}
+          </div>
+        `);
+
+        marker.on('click', () => {
+          selectStrike(s.id, true);
+        });
+
+        marker.addTo(markersLayer);
+        markerLookup[s.id] = marker;
+      });
+
+      if (fitBounds) fitMapToFiltered();
+    }
+
+    function fitMapToFiltered() {
+      selectedStrikeId = null;
+      document.querySelectorAll('tbody tr').forEach(tr => tr.classList.remove('selected-row'));
+
+      if (filteredStrikes.length === 0) {
+        map.setView([39.0, -105.5], 7);
+        return;
+      }
+      const group = L.featureGroup(Object.values(markerLookup));
+      map.fitBounds(group.getBounds().pad(0.25), { maxZoom: 11 });
+    }
+
+    function selectStrike(id, scrollTable = false) {
+      const strike = filteredStrikes.find(s => s.id === id);
+      if (!strike) return;
+
+      selectedStrikeId = id;
+      renderTable();
+      renderMapMarkers(false);
+
+      map.setView([strike.lat, strike.lon], 12, { animate: true });
+      const marker = markerLookup[id];
+      if (marker) marker.openPopup();
+
+      if (scrollTable) {
+        const row = document.getElementById(`row_${id}`);
+        if (row) row.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      }
+    }
+
+    function copyCoords(text, btn) {
+      navigator.clipboard.writeText(text).then(() => {
+        const orig = btn.innerText;
+        btn.innerText = 'Copied!';
+        btn.classList.add('copied');
+        setTimeout(() => {
+          btn.innerText = orig;
+          btn.classList.remove('copied');
+        }, 1500);
+      });
+    }
+
+    function triggerDownload(content, filename, mimeType) {
+      if (filteredStrikes.length === 0) {
+        alert('No strikes currently filtered to export.');
+        return;
+      }
+      const blob = new Blob([content], { type: mimeType });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(url), 5000);
+    }
+
+    function getTimestampTag() {
+      return new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-');
+    }
+
+    function exportGeoJSON() {
+      const fc = {
+        type: 'FeatureCollection',
+        features: filteredStrikes.map(s => ({
+          type: 'Feature',
+          geometry: { type: 'Point', coordinates: [s.lon, s.lat] },
+          properties: {
+            Age_Hours: s.ageHours,
+            Age_Window: s.ageWindow,
+            Duration_ms: s.durationMs,
+            Rain_24h_in: s.rainIn,
+            Strike_Time_UTC: s.timeUtc,
+            Latitude: s.lat,
+            Longitude: s.lon
+          }
+        }))
+      };
+      triggerDownload(
+        JSON.stringify(fc, null, 2),
+        `CO_MMA_Lightning_${getTimestampTag()}.geojson`,
+        'application/geo+json'
+      );
+    }
+
+    function escapeXml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function exportKML() {
+      const placemarks = filteredStrikes.map(s => {
+        const styleId = s.rainIn <= 0.10 ? '#dryStrike' : '#wetStrike';
+        const name = `${Math.round(s.durationMs)} ms | Age ${s.ageHours.toFixed(1)}h | ${s.rainIn.toFixed(2)}" rain`;
+        const desc = [
+          `Age: ${s.ageHours.toFixed(1)} hrs (${s.ageWindow})`,
+          `Flash Duration: ${s.durationMs} ms`,
+          `24h NOAA MRMS Rain: ${s.rainIn.toFixed(2)} in`,
+          `Strike Time (UTC): ${s.timeUtc}`,
+          `Coordinates: ${s.lat.toFixed(5)}, ${s.lon.toFixed(5)}`
+        ].join('\n');
+
+        return `
+    <Placemark>
+      <name>${escapeXml(name)}</name>
+      <description>${escapeXml(desc)}</description>
+      <styleUrl>${styleId}</styleUrl>
+      <Point>
+        <coordinates>${s.lon},${s.lat},0</coordinates>
+      </Point>
+    </Placemark>`;
+      }).join('');
+
+      const kml = `<?xml version="1.0" encoding="UTF-8"?>
+<kml xmlns="http://www.opengis.net/kml/2.2">
+  <Document>
+    <name>Colorado MMA Lightning Intel</name>
+    <Style id="dryStrike">
+      <IconStyle><color>ff0c58ea</color><scale>1.1</scale></IconStyle>
+    </Style>
+    <Style id="wetStrike">
+      <IconStyle><color>ff8b7464</color><scale>0.95</scale></IconStyle>
+    </Style>${placemarks}
+  </Document>
+</kml>`;
+
+      triggerDownload(
+        kml,
+        `CO_MMA_Lightning_${getTimestampTag()}.kml`,
+        'application/vnd.google-earth.kml+xml'
+      );
+    }
+
+    function exportCSV() {
+      const header = 'Latitude,Longitude,Strike_Time_UTC,Age_Hours,Age_Window,Duration_ms,Rain_24h_in';
+      const rows = filteredStrikes.map(s =>
+        `${s.lat},${s.lon},"${s.timeUtc}",${s.ageHours},"${s.ageWindow}",${s.durationMs},${s.rainIn}`
+      );
+      triggerDownload(
+        [header, ...rows].join('\n'),
+        `CO_MMA_Lightning_${getTimestampTag()}.csv`,
+        'text/csv'
+      );
+    }
+
+    loadData();
+  </script>
+</body>
+</html>
