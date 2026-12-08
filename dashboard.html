@@ -429,7 +429,7 @@
 
   <!-- Spatial Export Panel -->
   <div class="export-box">
-    <div class="export-title">Export Filtered Strikes for Flight / GIS</div>
+    <div class="export-title">Export Filtered Strikes</div>
     <div class="export-grid">
       <button class="export-btn" onclick="exportGeoJSON()">⬇ GeoJSON</button>
       <button class="export-btn" onclick="exportKML()">⬇ KML</button>
@@ -776,20 +776,34 @@
       });
     }
 
-    function triggerDownload(content, filename, mimeType) {
+   function triggerDownload(content, filename, mimeType) {
       if (filteredStrikes.length === 0) {
         alert('No strikes currently filtered to export.');
         return;
       }
+
       const blob = new Blob([content], { type: mimeType });
       const url = URL.createObjectURL(blob);
+
+      // Inside ArcGIS Experience Builder iframes, <a download> is often blocked by sandbox rules.
+      // Opening in a new tab or using a top-level window bypasses the iframe download block.
+      const inIframe = window.self !== window.top;
+      if (inIframe) {
+        const win = window.open(url, '_blank');
+        if (!win) {
+          alert('Pop-up blocked! Please allow pop-ups for this site to download ' + filename);
+        }
+        setTimeout(() => URL.revokeObjectURL(url), 10000);
+        return;
+      }
+
       const a = document.createElement('a');
       a.href = url;
       a.download = filename;
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);
-      URL.revokeObjectURL(url);
+      setTimeout(() => URL.revokeObjectURL(url), 5000);
     }
 
     function getTimestampTag() {
