@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Colorado MMA Lightning Intel</title>
+  <title>Colorado MMA Lightning Intel | DFPC Intel Shop</title>
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <style>
@@ -19,9 +19,9 @@
       --dry-bg: #fff7ed;
       --dry-text: #c2410c;
       --dry-border: #fed7aa;
-      --wet-bg: #f1f5f9;
-      --wet-text: #475569;
-      --wet-border: #cbd5e1;
+      --wet-bg: #eff6ff;
+      --wet-text: #1d4ed8;
+      --wet-border: #bfdbfe;
       --row-selected: #ecfdf5;
     }
 
@@ -54,15 +54,25 @@
     .topbar-left {
       display: flex;
       align-items: center;
-      gap: 12px;
+      gap: 10px;
     }
     .topbar h1 {
       font-size: 16px;
       font-weight: 700;
       letter-spacing: 0.2px;
     }
+    .shop-badge {
+      background: rgba(255,255,255,0.18);
+      border: 1px solid rgba(255,255,255,0.28);
+      padding: 2px 8px;
+      border-radius: 4px;
+      font-size: 10.5px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+    }
     .status-pill {
-      background: rgba(255,255,255,0.14);
+      background: rgba(255,255,255,0.12);
       padding: 3px 10px;
       border-radius: 999px;
       font-size: 11.5px;
@@ -142,10 +152,10 @@
       bottom: 22px;
       left: 12px;
       z-index: 500;
-      background: rgba(255,255,255,0.95);
+      background: rgba(255,255,255,0.96);
       border: 1px solid var(--border);
       border-radius: 6px;
-      padding: 8px 12px;
+      padding: 9px 12px;
       font-size: 11px;
       box-shadow: 0 2px 8px rgba(0,0,0,0.12);
       display: flex;
@@ -165,12 +175,20 @@
       gap: 7px;
       font-weight: 500;
     }
-    .dot {
-      width: 10px;
-      height: 10px;
+    .bolt-swatch {
+      font-size: 13px;
+      font-weight: 900;
+      line-height: 1;
+      width: 14px;
+      text-align: center;
+    }
+    .rain-ring-swatch {
+      width: 13px;
+      height: 13px;
       border-radius: 50%;
+      border: 2px solid #2563eb;
+      background: rgba(37, 99, 235, 0.14);
       display: inline-block;
-      border: 1px solid #1e293b;
     }
     .erc-scale {
       display: flex;
@@ -185,9 +203,41 @@
       color: #0f172a;
     }
 
+    /* Custom Lightning Bolt Marker Wrapper */
+    .bolt-marker-wrap {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: transform 0.12s;
+    }
+    .bolt-marker-wrap:hover {
+      transform: scale(1.22);
+      z-index: 999 !important;
+    }
+    .bolt-wet-halo {
+      border-radius: 50%;
+      background: rgba(37, 99, 235, 0.16);
+      border: 1.5px solid #2563eb;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 100%;
+      height: 100%;
+    }
+    .bolt-selected-halo {
+      border-radius: 50%;
+      background: rgba(22, 163, 74, 0.22);
+      border: 2px solid #16a34a;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 100%;
+      height: 100%;
+    }
+
     /* Right Control & Table Sidebar */
     .sidebar {
-      width: 440px;
+      width: 445px;
       max-width: 100%;
       background: var(--bg);
       border-left: 1px solid var(--border);
@@ -258,14 +308,14 @@
       border-color: var(--primary);
     }
 
-    /* Selected Target NWS Weather Strip */
+    /* Selected Target NWS Forecast Strip */
     .wx-strip {
       display: none;
-      background: #f8fafc;
+      background: #ffffff;
       border: 1px solid #cbd5e1;
-      border-left: 3px solid var(--primary);
+      border-left: 4px solid var(--primary);
       border-radius: 5px;
-      padding: 7px 10px;
+      padding: 8px 10px;
       font-size: 11.5px;
       color: var(--text);
     }
@@ -274,7 +324,32 @@
       font-weight: 700;
       text-transform: uppercase;
       color: var(--muted);
-      margin-bottom: 2px;
+      margin-bottom: 3px;
+      display: flex;
+      justify-content: space-between;
+    }
+    .wx-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+      margin-top: 4px;
+    }
+    .wx-cell {
+      background: #f8fafc;
+      border: 1px solid var(--border-light);
+      border-radius: 4px;
+      padding: 4px 6px;
+    }
+    .wx-cell-lbl {
+      font-size: 9.5px;
+      font-weight: 700;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+    .wx-cell-val {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--text);
     }
 
     /* Table Section */
@@ -285,7 +360,7 @@
       display: flex;
       flex-direction: column;
       flex: 1;
-      min-height: 220px;
+      min-height: 210px;
       overflow: hidden;
     }
     .table-bar {
@@ -361,11 +436,12 @@
       font-weight: 700;
       padding: 1px 5px;
       border-radius: 3px;
-      background: #e2e8f0;
-      color: #334155;
       margin-top: 2px;
     }
-    .age-tag.window-24-48 { background: #e0f2fe; color: #0369a1; }
+    .age-0-12 { background: #fee2e2; color: #b91c1c; }
+    .age-12-24 { background: #ffedd5; color: #c2410c; }
+    .age-24-48 { background: #dbeafe; color: #1d4ed8; }
+    .age-48-72 { background: #e2e8f0; color: #334155; }
 
     .dur-sub {
       display: block;
@@ -425,8 +501,14 @@
     .footer-note {
       font-size: 10.5px;
       color: var(--muted);
-      line-height: 1.35;
+      line-height: 1.4;
     }
+    .footer-note a {
+      color: var(--primary);
+      font-weight: 600;
+      text-decoration: none;
+    }
+    .footer-note a:hover { text-decoration: underline; }
 
     .empty-state {
       text-align: center;
@@ -448,11 +530,11 @@
     .modal-card {
       background: #ffffff;
       border-radius: 8px;
-      max-width: 580px;
+      max-width: 600px;
       width: 100%;
-      max-height: 85vh;
+      max-height: 88vh;
       overflow-y: auto;
-      padding: 20px 24px;
+      padding: 22px 24px;
       box-shadow: 0 10px 25px rgba(0,0,0,0.2);
     }
     .modal-card h2 {
@@ -478,6 +560,15 @@
       margin-top: 4px;
     }
     .modal-card li { margin-bottom: 6px; }
+    .contact-box {
+      margin-top: 12px;
+      background: #f0fdf4;
+      border: 1px solid #bbf7d0;
+      border-radius: 6px;
+      padding: 10px 12px;
+      font-size: 12.5px;
+      color: #14532d;
+    }
     .close-modal-btn {
       margin-top: 14px;
       background: var(--primary);
@@ -503,6 +594,7 @@
   <header class="topbar">
     <div class="topbar-left">
       <h1>Colorado MMA Lightning Intel</h1>
+      <span class="shop-badge">DFPC Intel Shop</span>
       <span class="status-pill" id="lastUpdated">Loading NOAA satellite &amp; radar feed...</span>
     </div>
     <div class="topbar-actions">
@@ -519,20 +611,25 @@
         <button class="map-tool-btn active" id="btnTopo" onclick="setBasemap('topo')">Topo</button>
         <button class="map-tool-btn" id="btnSat" onclick="setBasemap('sat')">Satellite</button>
         <button class="map-tool-btn active" id="btnCounties" onclick="toggleCounties()">CO Counties</button>
-        <button class="map-tool-btn" id="btnErc" onclick="toggleErcLayer()">ERC Percentiles</button>
+        <button class="map-tool-btn" id="btnErc" onclick="toggleErcLayer()">PSA ERC %</button>
         <button class="map-tool-btn" onclick="fitMapToFiltered()">Reset Extent</button>
       </div>
 
       <div id="mainMap"></div>
 
       <div class="map-legend">
-        <div class="legend-title">24-Hr Radar Rain (NOAA MRMS)</div>
-        <div class="legend-item"><span class="dot" style="background:#ea580c;"></span> ≤ 0.10" (Dry)</div>
-        <div class="legend-item"><span class="dot" style="background:#64748b;"></span> &gt; 0.10" (Measurable Rain)</div>
-        <div class="legend-item"><span class="dot" style="background:#16a34a;"></span> Selected Target</div>
+        <div class="legend-title">Strike Age (Lightning Bolt Color)</div>
+        <div class="legend-item"><span class="bolt-swatch" style="color:#dc2626;">⚡</span> 0–12 hrs (Most Recent)</div>
+        <div class="legend-item"><span class="bolt-swatch" style="color:#ea580c;">⚡</span> 12–24 hrs</div>
+        <div class="legend-item"><span class="bolt-swatch" style="color:#2563eb;">⚡</span> 24–48 hrs</div>
+        <div class="legend-item"><span class="bolt-swatch" style="color:#64748b;">⚡</span> 48–72 hrs (Oldest)</div>
 
-        <div id="ercLegendBlock" style="display:none; margin-top:5px; padding-top:5px; border-top:1px solid #e2e8f0;">
-          <div class="legend-title">FEMS / RMA ERC Percentile</div>
+        <div class="legend-title" style="margin-top:4px; padding-top:4px; border-top:1px solid #e2e8f0;">24-Hr Radar Rain (NOAA MRMS)</div>
+        <div class="legend-item"><span class="bolt-swatch" style="color:#0f172a;">⚡</span> Solid Bolt: ≤ 0.10" (Dry)</div>
+        <div class="legend-item"><span class="rain-ring-swatch"></span> Blue Ring: &gt; 0.10" (Measurable Rain)</div>
+
+        <div id="ercLegendBlock" style="display:none; margin-top:4px; padding-top:4px; border-top:1px solid #e2e8f0;">
+          <div class="legend-title">PSA ERC Percentile (NIFC/FEMS)</div>
           <div class="erc-scale">
             <span class="erc-chip" style="background:#86efac;">0–60%</span>
             <span class="erc-chip" style="background:#93c5fd;">61–79%</span>
@@ -592,10 +689,13 @@
         </div>
       </div>
 
-      <!-- Selected Strike Local NWS Weather Context -->
+      <!-- Selected Strike Daily Forecast High/Low & Min RH Strip -->
       <div class="wx-strip" id="wxStrip">
-        <div class="wx-strip-title">Selected Target Surface Conditions (NWS Grid)</div>
-        <div id="wxStripText">Select a strike to view current local Temp &amp; RH...</div>
+        <div class="wx-strip-title">
+          <span>Target Operational Forecast (NWS)</span>
+          <span id="wxStripCoords"></span>
+        </div>
+        <div id="wxStripContent">Select a strike to view daily High/Low forecast &amp; Min RH...</div>
       </div>
 
       <!-- Sortable Strike List -->
@@ -604,8 +704,8 @@
           <span id="resultCount">0 Strikes Shown</span>
           <select class="sort-select" id="sortSelect" onchange="renderDashboard(false)">
             <option value="dur_desc">Sort: Longest Duration (ms)</option>
-            <option value="rain_asc">Sort: Driest First (24h Rain)</option>
             <option value="age_asc">Sort: Newest Strikes First</option>
+            <option value="rain_asc">Sort: Driest First (24h Rain)</option>
             <option value="age_desc">Sort: Oldest Strikes First</option>
           </select>
         </div>
@@ -637,7 +737,8 @@
       </div>
 
       <div class="footer-note">
-        <strong>Sources:</strong> Flash location, age, and optical duration from <strong>NOAA GOES-18/19 GLM</strong> (~8–14 km footprint); 24h precipitation from <strong>NOAA MRMS</strong> (1 km grid); optional ERC from <strong>USFS/NIFC FEMS</strong>. Supplemental situational awareness only.
+        <strong>DFPC Intel Shop</strong> • Questions or feedback: <strong>Eloise Morgan-Armour</strong> (<a href="mailto:eloise.armour@state.co.us">eloise.armour@state.co.us</a>)<br>
+        <strong>Sources:</strong> NOAA GOES-18/19 GLM (~8–14 km footprint), NOAA MRMS (1 km rain), NWS Forecast Grid, NIFC/FEMS PSA ERC. Supplemental situational awareness only.
       </div>
     </aside>
   </div>
@@ -646,7 +747,7 @@
   <div class="modal-backdrop" id="infoModal" onclick="if(event.target===this) closeInfoModal()">
     <div class="modal-card">
       <h2>MMA Lightning Intel: Purpose &amp; Operational Limitations</h2>
-      <p><strong>Purpose:</strong> Displays recent lightning activity across Colorado over a rolling 72-hour window alongside 24-hour radar-estimated rainfall and optional reference weather/fuel context to help prioritize reconnaissance flight grids and ground patrols.</p>
+      <p><strong>Purpose:</strong> Displays recent lightning activity across Colorado over a rolling 72-hour window alongside 24-hour radar-estimated rainfall and daily NWS forecast weather context to help prioritize reconnaissance flight grids and ground patrols.</p>
 
       <h3>Why Flash Duration Matters</h3>
       <ul>
@@ -662,6 +763,11 @@
         <li><strong>Precipitation &amp; Holdovers:</strong> Holdover fires occur under both dry conditions (≤ 0.10") and light-to-moderate rain (~0.15–0.25"), so raw rainfall totals are reported without subjective risk labels.</li>
       </ul>
 
+      <div class="contact-box">
+        <strong>Produced by the DFPC Intel Shop</strong><br>
+        For questions, feedback, or feature requests, contact <strong>Eloise Morgan-Armour</strong> at <a href="mailto:eloise.armour@state.co.us" style="color:#14532d; font-weight:700;">eloise.armour@state.co.us</a>.
+      </div>
+
       <button class="close-modal-btn" onclick="closeInfoModal()">Close</button>
     </div>
   </div>
@@ -670,7 +776,6 @@
     const CSV_URL = 'https://eloisearmour-dfpc.github.io/lightning/sleeper_lightning.csv';
     const CO_COUNTIES_URL = 'https://tigerweb.geo.census.gov/arcgis/rest/services/TIGERweb/State_County/MapServer/1/query?where=STATE%3D%2708%27&outFields=NAME&f=geojson';
     const PSA_ERC_URL = 'https://services3.arcgis.com/T4QMspbfLg3qTGWY/arcgis/rest/services/PSA_ERC_and_BI_Percentiles_and_Trends/FeatureServer/0/query?where=1%3D1&geometry=-109.2,36.8,-101.9,41.2&geometryType=esriGeometryEnvelope&inSR=4326&spatialRel=esriSpatialRelIntersects&outFields=*&outSR=4326&f=geojson';
-    const RAWS_ERC_URL = 'https://services3.arcgis.com/T4QMspbfLg3qTGWY/arcgis/rest/services/NFDRS_ERC_and_BI_Percentiles_and_Trends/FeatureServer/0/query?where=1%3D1&geometry=-109.2,36.8,-101.9,41.2&geometryType=esriGeometryEnvelope&inSR=4326&spatialRel=esriSpatialRelIntersects&outFields=*&outSR=4326&f=geojson';
 
     let allStrikes = [];
     let filteredStrikes = [];
@@ -737,13 +842,32 @@
       else map.removeLayer(countiesLayer);
     }
 
+    function extractPsaPercentile(props) {
+      if (!props) return null;
+      // Search dynamically for any ERC percentile field name used by NIFC/FEMS
+      const priorityKeys = [
+        'ERC_Percentile', 'ERC_Forecast_Percentile', 'Avg_ERC_Percentile',
+        'ERCPerc', 'ERC_PCT', 'ERC_Pct', 'Percentile'
+      ];
+      for (const k of priorityKeys) {
+        if (props[k] !== undefined && props[k] !== null && !isNaN(parseFloat(props[k]))) {
+          return parseFloat(props[k]);
+        }
+      }
+      for (const [k, v] of Object.entries(props)) {
+        if (/erc/i.test(k) && /perc|pct/i.test(k) && v !== null && !isNaN(parseFloat(v))) {
+          return parseFloat(v);
+        }
+      }
+      return null;
+    }
+
     function getErcColor(pct) {
-      const val = parseFloat(pct);
-      if (isNaN(val)) return '#cbd5e1';
-      if (val >= 97) return '#ef4444';
-      if (val >= 90) return '#f97316';
-      if (val >= 80) return '#eab308';
-      if (val >= 61) return '#3b82f6';
+      if (pct === null || isNaN(pct)) return '#cbd5e1';
+      if (pct >= 97) return '#ef4444';
+      if (pct >= 90) return '#f97316';
+      if (pct >= 80) return '#eab308';
+      if (pct >= 61) return '#3b82f6';
       return '#22c55e';
     }
 
@@ -761,64 +885,39 @@
       ercLayerGroup.addTo(map);
       if (ercLoaded) return;
 
-      btn.innerText = 'Loading ERC...';
+      btn.innerText = 'Loading PSA ERC...';
       try {
-        const [psaRes, rawsRes] = await Promise.allSettled([
-          fetch(PSA_ERC_URL).then(r => r.json()),
-          fetch(RAWS_ERC_URL).then(r => r.json())
-        ]);
+        const res = await fetch(PSA_ERC_URL);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
 
-        if (psaRes.status === 'fulfilled' && psaRes.value && psaRes.value.features) {
-          L.geoJSON(psaRes.value, {
+        if (data && data.features && data.features.length > 0) {
+          L.geoJSON(data, {
             style: (feature) => {
-              const p = feature.properties || {};
-              const pct = p.ERC_Percentile ?? p.ERC_Forecast_Percentile ?? p.Avg_ERC_Percentile;
+              const pct = extractPsaPercentile(feature.properties);
               return {
                 fillColor: getErcColor(pct),
                 color: '#334155',
-                weight: 1,
-                fillOpacity: 0.22
+                weight: 1.3,
+                fillOpacity: 0.28
               };
             },
             onEachFeature: (feature, layer) => {
               const p = feature.properties || {};
-              const name = p.PSA_NAME || p.PSAName || p.NAT_CODE || 'PSA Zone';
-              const pct = p.ERC_Percentile ?? p.ERC_Forecast_Percentile ?? 'N/A';
-              layer.bindPopup(`<strong>PSA: ${name}</strong><br>ERC Percentile: ${pct}%`);
+              const name = p.PSA_NAME || p.PSAName || p.Name || p.NAT_CODE || 'PSA Zone';
+              const pct = extractPsaPercentile(p);
+              const pctLabel = pct !== null ? `${Math.round(pct)}%` : 'Unavailable';
+              layer.bindPopup(`<strong>PSA: ${name}</strong><br>ERC Percentile: <strong>${pctLabel}</strong>`);
             }
           }).addTo(ercLayerGroup);
+          ercLoaded = true;
+        } else {
+          alert('PSA ERC service returned no polygon features right now.');
         }
-
-        if (rawsRes.status === 'fulfilled' && rawsRes.value && rawsRes.value.features) {
-          L.geoJSON(rawsRes.value, {
-            pointToLayer: (feature, latlng) => {
-              const p = feature.properties || {};
-              const pct = p.ERC_Percentile ?? p.ERC_Forecast_Percentile;
-              return L.circleMarker(latlng, {
-                radius: 5,
-                fillColor: getErcColor(pct),
-                color: '#0f172a',
-                weight: 1,
-                fillOpacity: 0.9
-              });
-            },
-            onEachFeature: (feature, layer) => {
-              const p = feature.properties || {};
-              const stn = p.StationName || p.STA_NM || p.StationID || 'RAWS Station';
-              const pct = p.ERC_Percentile ?? p.ERC_Forecast_Percentile ?? 'N/A';
-              const ercVal = p.ERC ?? p.ERC_Observed ?? '';
-              layer.bindPopup(`<strong>RAWS: ${stn}</strong><br>ERC Percentile: ${pct}%${ercVal !== '' ? ` (ERC: ${ercVal})` : ''}`);
-            }
-          }).addTo(ercLayerGroup);
-        }
-
-        ercLoaded = true;
       } catch (e) {
-        console.warn('ERC layer fetch error:', e);
+        alert('Unable to reach NIFC PSA ERC layer right now.');
       } finally {
-        btn.innerText = 'ERC Percentiles';
-        // Keep strike markers on top of ERC polygons
-        markersLayer.eachLayer(m => { if (m.bringToFront) m.bringToFront(); });
+        btn.innerText = 'PSA ERC %';
       }
     }
 
@@ -868,6 +967,51 @@
       if (rainIn <= 0.10) return 'DRY';
       if (rainIn <= 0.25) return 'LIGHT';
       return 'WET';
+    }
+
+    function getAgeColor(ageWindow) {
+      if (ageWindow === '0-12h') return '#dc2626';   // Red (Most Recent)
+      if (ageWindow === '12-24h') return '#ea580c';  // Orange
+      if (ageWindow === '24-48h') return '#2563eb';  // Blue
+      return '#64748b';                              // Slate/Gray (48-72h Oldest)
+    }
+
+    function getAgeBadgeClass(ageWindow) {
+      if (ageWindow === '0-12h') return 'age-0-12';
+      if (ageWindow === '12-24h') return 'age-12-24';
+      if (ageWindow === '24-48h') return 'age-24-48';
+      return 'age-48-72';
+    }
+
+    function createBoltIcon(ageWindow, isWet, isSelected, durationMs) {
+      const color = isSelected ? '#16a34a' : getAgeColor(ageWindow);
+      const size = Math.min(34, Math.max(22, Math.round(durationMs / 45) + 20));
+      const boxSize = isWet || isSelected ? size + 8 : size + 2;
+
+      const svg = `
+        <svg width="${size}" height="${size}" viewBox="0 0 24 24" style="filter: drop-shadow(0 1px 2px rgba(0,0,0,0.55));">
+          <path d="M13 2L4 14h6.5l-1.5 8L20 10h-6.5L13 2z"
+                fill="${color}"
+                stroke="#ffffff"
+                stroke-width="1.6"
+                stroke-linejoin="round" />
+        </svg>
+      `;
+
+      let html = svg;
+      if (isSelected) {
+        html = `<div class="bolt-selected-halo">${svg}</div>`;
+      } else if (isWet) {
+        html = `<div class="bolt-wet-halo">${svg}</div>`;
+      }
+
+      return L.divIcon({
+        className: 'bolt-marker-wrap',
+        html,
+        iconSize: [boxSize, boxSize],
+        iconAnchor: [boxSize / 2, boxSize / 2],
+        popupAnchor: [0, -boxSize / 2]
+      });
     }
 
     async function loadData() {
@@ -1003,7 +1147,6 @@
 
       tbody.innerHTML = filteredStrikes.map(s => {
         const isDry = s.rainIn <= 0.10;
-        const is24to48 = s.ageWindow === '24-48h';
         const isSelected = s.id === selectedStrikeId;
         const coordStr = `${s.lat.toFixed(4)}, ${s.lon.toFixed(4)}`;
         const durLabel = s.durBucket === 'SHORT' ? 'Short' : (s.durBucket === 'EXTENDED' ? 'Extended' : 'Long');
@@ -1012,7 +1155,7 @@
           <tr id="row_${s.id}" class="${isSelected ? 'selected-row' : ''}" onclick="selectStrike('${s.id}')">
             <td>
               <strong>${s.ageHours.toFixed(1)}h</strong><br>
-              <span class="age-tag ${is24to48 ? 'window-24-48' : ''}">${s.ageWindow}</span>
+              <span class="age-tag ${getAgeBadgeClass(s.ageWindow)}">${s.ageWindow}</span>
             </td>
             <td>
               <strong>${Math.round(s.durationMs)} ms</strong>
@@ -1033,17 +1176,11 @@
       markerLookup = {};
 
       filteredStrikes.forEach(s => {
-        const isDry = s.rainIn <= 0.10;
+        const isWet = s.rainIn > 0.10;
         const isSelected = s.id === selectedStrikeId;
-        const radius = Math.min(12, Math.max(6, Math.round(s.durationMs / 75) + 5));
 
-        const marker = L.circleMarker([s.lat, s.lon], {
-          radius: isSelected ? radius + 3 : radius,
-          fillColor: isSelected ? '#16a34a' : (isDry ? '#ea580c' : '#64748b'),
-          color: isSelected ? '#ffffff' : '#0f172a',
-          weight: isSelected ? 2.5 : 1.2,
-          opacity: 1,
-          fillOpacity: 0.88
+        const marker = L.marker([s.lat, s.lon], {
+          icon: createBoltIcon(s.ageWindow, isWet, isSelected, s.durationMs)
         });
 
         marker.bindPopup(`
@@ -1079,11 +1216,14 @@
       map.fitBounds(group.getBounds().pad(0.25), { maxZoom: 11 });
     }
 
-    async function fetchPointNwsWeather(lat, lon) {
+    async function fetchOperationalForecast(lat, lon) {
       const strip = document.getElementById('wxStrip');
-      const txt = document.getElementById('wxStripText');
+      const coordsSpan = document.getElementById('wxStripCoords');
+      const content = document.getElementById('wxStripContent');
+
       strip.style.display = 'block';
-      txt.innerText = `Checking NWS grid weather at ${lat.toFixed(4)}, ${lon.toFixed(4)}...`;
+      coordsSpan.innerText = `${lat.toFixed(3)}, ${lon.toFixed(3)}`;
+      content.innerText = 'Fetching NWS daily High/Low & Min RH forecast...';
 
       try {
         const ptRes = await fetch(`https://api.weather.gov/points/${lat.toFixed(4)},${lon.toFixed(4)}`, {
@@ -1091,25 +1231,60 @@
         });
         if (!ptRes.ok) throw new Error('Point lookup unavailable');
         const ptData = await ptRes.json();
+        const forecastUrl = ptData.properties && ptData.properties.forecast;
         const hourlyUrl = ptData.properties && ptData.properties.forecastHourly;
-        if (!hourlyUrl) throw new Error('Hourly grid unavailable');
 
-        const hrRes = await fetch(hourlyUrl, { headers: { 'Accept': 'application/geo+json' } });
-        if (!hrRes.ok) throw new Error('Forecast unavailable');
-        const hrData = await hrRes.json();
-        const periods = hrData.properties && hrData.properties.periods;
-        if (!periods || periods.length === 0) throw new Error('No forecast periods');
+        const [dailyRes, hourlyRes] = await Promise.all([
+          fetch(forecastUrl, { headers: { 'Accept': 'application/geo+json' } }),
+          fetch(hourlyUrl, { headers: { 'Accept': 'application/geo+json' } })
+        ]);
 
-        const nowP = periods[0];
-        const temp = `${nowP.temperature}°${nowP.temperatureUnit}`;
-        const rh = (nowP.relativeHumidity && nowP.relativeHumidity.value != null)
-          ? `${nowP.relativeHumidity.value}%`
-          : 'N/A';
-        const wind = `${nowP.windSpeed} ${nowP.windDirection}`;
+        if (!dailyRes.ok) throw new Error('Daily forecast unavailable');
+        const dailyData = await dailyRes.json();
+        const periods = dailyData.properties && dailyData.properties.periods ? dailyData.properties.periods : [];
 
-        txt.innerHTML = `<strong>Temp:</strong> ${temp} &nbsp;|&nbsp; <strong>RH:</strong> ${rh} &nbsp;|&nbsp; <strong>Wind:</strong> ${wind} <span style="color:#64748b;">(${nowP.shortForecast})</span>`;
+        // Extract next Daytime High and Overnight Low
+        const daytimeP = periods.find(p => p.isDaytime) || periods[0];
+        const nighttimeP = periods.find(p => !p.isDaytime) || periods[1];
+
+        const highStr = daytimeP ? `${daytimeP.temperature}°${daytimeP.temperatureUnit}` : 'N/A';
+        const lowStr = nighttimeP ? `${nighttimeP.temperature}°${nighttimeP.temperatureUnit}` : 'N/A';
+        const windStr = daytimeP ? `${daytimeP.windSpeed} ${daytimeP.windDirection}` : 'N/A';
+
+        // Compute Forecast Min RH over next 24 hours from hourly grid
+        let minRhStr = 'N/A';
+        if (hourlyRes.ok) {
+          const hourlyData = await hourlyRes.json();
+          const hPeriods = (hourlyData.properties && hourlyData.properties.periods || []).slice(0, 24);
+          const rhs = hPeriods
+            .map(hp => hp.relativeHumidity && hp.relativeHumidity.value)
+            .filter(v => typeof v === 'number');
+          if (rhs.length > 0) {
+            minRhStr = `${Math.min(...rhs)}%`;
+          }
+        }
+
+        content.innerHTML = `
+          <div class="wx-grid">
+            <div class="wx-cell">
+              <div class="wx-cell-lbl">Forecast High / Low</div>
+              <div class="wx-cell-val">${highStr} / ${lowStr}</div>
+            </div>
+            <div class="wx-cell">
+              <div class="wx-cell-lbl">24h Min RH</div>
+              <div class="wx-cell-val">${minRhStr}</div>
+            </div>
+            <div class="wx-cell">
+              <div class="wx-cell-lbl">Daytime Wind</div>
+              <div class="wx-cell-val">${windStr}</div>
+            </div>
+          </div>
+          <div style="margin-top:4px; font-size:11px; color:#475569;">
+            <strong>${daytimeP ? daytimeP.name : 'Forecast'}:</strong> ${daytimeP ? daytimeP.shortForecast : ''}
+          </div>
+        `;
       } catch (e) {
-        txt.innerText = `NWS surface forecast unavailable for ${lat.toFixed(4)}, ${lon.toFixed(4)}.`;
+        content.innerText = `NWS forecast grid unavailable for ${lat.toFixed(4)}, ${lon.toFixed(4)}.`;
       }
     }
 
@@ -1125,7 +1300,7 @@
       const marker = markerLookup[id];
       if (marker) marker.openPopup();
 
-      fetchPointNwsWeather(strike.lat, strike.lon);
+      fetchOperationalForecast(strike.lat, strike.lon);
 
       if (scrollTable) {
         const row = document.getElementById(`row_${id}`);
