@@ -116,11 +116,12 @@
       border-radius: 6px;
       padding: 6px;
       display: flex;
+      flex-wrap: wrap;
       gap: 5px;
       box-shadow: 0 2px 8px rgba(0,0,0,0.12);
     }
     .map-tool-btn {
-      padding: 5px 10px;
+      padding: 5px 9px;
       font-size: 11.5px;
       font-weight: 600;
       border: 1px solid var(--border-light);
@@ -145,7 +146,7 @@
       border: 1px solid var(--border);
       border-radius: 6px;
       padding: 8px 12px;
-      font-size: 11.5px;
+      font-size: 11px;
       box-shadow: 0 2px 8px rgba(0,0,0,0.12);
       display: flex;
       flex-direction: column;
@@ -156,7 +157,7 @@
       font-weight: 700;
       text-transform: uppercase;
       color: var(--muted);
-      margin-bottom: 2px;
+      margin-bottom: 1px;
     }
     .legend-item {
       display: flex;
@@ -165,16 +166,28 @@
       font-weight: 500;
     }
     .dot {
-      width: 11px;
-      height: 11px;
+      width: 10px;
+      height: 10px;
       border-radius: 50%;
       display: inline-block;
       border: 1px solid #1e293b;
     }
+    .erc-scale {
+      display: flex;
+      gap: 3px;
+      margin-top: 2px;
+    }
+    .erc-chip {
+      padding: 1px 5px;
+      border-radius: 3px;
+      font-size: 9.5px;
+      font-weight: 700;
+      color: #0f172a;
+    }
 
     /* Right Control & Table Sidebar */
     .sidebar {
-      width: 430px;
+      width: 440px;
       max-width: 100%;
       background: var(--bg);
       border-left: 1px solid var(--border);
@@ -183,18 +196,28 @@
       height: 100%;
       overflow-y: auto;
       padding: 12px;
-      gap: 10px;
+      gap: 9px;
       flex-shrink: 0;
+    }
+
+    .context-banner {
+      background: #f0fdf4;
+      border: 1px solid #bbf7d0;
+      border-radius: 6px;
+      padding: 7px 10px;
+      font-size: 11.5px;
+      color: #14532d;
+      line-height: 1.35;
     }
 
     .panel {
       background: var(--surface);
       border: 1px solid var(--border-light);
       border-radius: 6px;
-      padding: 10px 12px;
+      padding: 9px 11px;
     }
 
-    .filter-group { margin-bottom: 10px; }
+    .filter-group { margin-bottom: 9px; }
     .filter-group:last-child { margin-bottom: 0; }
     .filter-header {
       display: flex;
@@ -204,7 +227,7 @@
       font-weight: 700;
       text-transform: uppercase;
       color: var(--muted);
-      margin-bottom: 5px;
+      margin-bottom: 4px;
     }
     .filter-hint {
       font-size: 10px;
@@ -215,7 +238,7 @@
     .pill-row {
       display: flex;
       flex-wrap: wrap;
-      gap: 5px;
+      gap: 4px;
     }
     .pill {
       padding: 4px 8px;
@@ -235,6 +258,25 @@
       border-color: var(--primary);
     }
 
+    /* Selected Target NWS Weather Strip */
+    .wx-strip {
+      display: none;
+      background: #f8fafc;
+      border: 1px solid #cbd5e1;
+      border-left: 3px solid var(--primary);
+      border-radius: 5px;
+      padding: 7px 10px;
+      font-size: 11.5px;
+      color: var(--text);
+    }
+    .wx-strip-title {
+      font-size: 10px;
+      font-weight: 700;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: 2px;
+    }
+
     /* Table Section */
     .table-panel {
       background: var(--surface);
@@ -243,11 +285,11 @@
       display: flex;
       flex-direction: column;
       flex: 1;
-      min-height: 240px;
+      min-height: 220px;
       overflow: hidden;
     }
     .table-bar {
-      padding: 8px 10px;
+      padding: 7px 10px;
       background: #f8fafc;
       border-bottom: 1px solid var(--border-light);
       display: flex;
@@ -285,12 +327,12 @@
       font-weight: 700;
       text-transform: uppercase;
       color: var(--muted);
-      padding: 7px 8px;
+      padding: 6px 8px;
       border-bottom: 1px solid var(--border);
       z-index: 2;
     }
     td {
-      padding: 7px 8px;
+      padding: 6px 8px;
       border-bottom: 1px solid var(--border-light);
       vertical-align: middle;
       font-size: 12px;
@@ -371,7 +413,7 @@
       color: #ffffff;
       border: none;
       border-radius: 4px;
-      padding: 8px 6px;
+      padding: 7px 6px;
       font-size: 11.5px;
       font-weight: 700;
       cursor: pointer;
@@ -477,6 +519,7 @@
         <button class="map-tool-btn active" id="btnTopo" onclick="setBasemap('topo')">Topo</button>
         <button class="map-tool-btn" id="btnSat" onclick="setBasemap('sat')">Satellite</button>
         <button class="map-tool-btn active" id="btnCounties" onclick="toggleCounties()">CO Counties</button>
+        <button class="map-tool-btn" id="btnErc" onclick="toggleErcLayer()">ERC Percentiles</button>
         <button class="map-tool-btn" onclick="fitMapToFiltered()">Reset Extent</button>
       </div>
 
@@ -487,11 +530,26 @@
         <div class="legend-item"><span class="dot" style="background:#ea580c;"></span> ≤ 0.10" (Dry)</div>
         <div class="legend-item"><span class="dot" style="background:#64748b;"></span> &gt; 0.10" (Measurable Rain)</div>
         <div class="legend-item"><span class="dot" style="background:#16a34a;"></span> Selected Target</div>
+
+        <div id="ercLegendBlock" style="display:none; margin-top:5px; padding-top:5px; border-top:1px solid #e2e8f0;">
+          <div class="legend-title">FEMS / RMA ERC Percentile</div>
+          <div class="erc-scale">
+            <span class="erc-chip" style="background:#86efac;">0–60%</span>
+            <span class="erc-chip" style="background:#93c5fd;">61–79%</span>
+            <span class="erc-chip" style="background:#fde047;">80–89%</span>
+            <span class="erc-chip" style="background:#fdba74;">90–96%</span>
+            <span class="erc-chip" style="background:#fca5a5;">≥97%</span>
+          </div>
+        </div>
       </div>
     </div>
 
     <!-- Right Filter, Target List & Export Sidebar -->
     <aside class="sidebar">
+      <div class="context-banner">
+        <strong>Why Duration Matters:</strong> Longer-duration flashes (≥ 40 ms) maintain sustained current that transfers more heat into fuels, increasing ignition and holdover probability compared to brief flashes.
+      </div>
+
       <div class="panel">
         <div class="filter-group">
           <div class="filter-header">
@@ -534,6 +592,12 @@
         </div>
       </div>
 
+      <!-- Selected Strike Local NWS Weather Context -->
+      <div class="wx-strip" id="wxStrip">
+        <div class="wx-strip-title">Selected Target Surface Conditions (NWS Grid)</div>
+        <div id="wxStripText">Select a strike to view current local Temp &amp; RH...</div>
+      </div>
+
       <!-- Sortable Strike List -->
       <div class="table-panel">
         <div class="table-bar">
@@ -573,7 +637,7 @@
       </div>
 
       <div class="footer-note">
-        <strong>Sources:</strong> Flash location, age, and optical duration from <strong>NOAA GOES-18/19 GLM</strong> (~8–14 km footprint); 24h precipitation from <strong>NOAA MRMS</strong> (1 km grid). Supplemental situational awareness only.
+        <strong>Sources:</strong> Flash location, age, and optical duration from <strong>NOAA GOES-18/19 GLM</strong> (~8–14 km footprint); 24h precipitation from <strong>NOAA MRMS</strong> (1 km grid); optional ERC from <strong>USFS/NIFC FEMS</strong>. Supplemental situational awareness only.
       </div>
     </aside>
   </div>
@@ -582,7 +646,7 @@
   <div class="modal-backdrop" id="infoModal" onclick="if(event.target===this) closeInfoModal()">
     <div class="modal-card">
       <h2>MMA Lightning Intel: Purpose &amp; Operational Limitations</h2>
-      <p><strong>Purpose:</strong> Displays recent lightning activity across Colorado over a rolling 72-hour window alongside 24-hour radar-estimated rainfall to help prioritize reconnaissance flight grids and ground patrols.</p>
+      <p><strong>Purpose:</strong> Displays recent lightning activity across Colorado over a rolling 72-hour window alongside 24-hour radar-estimated rainfall and optional reference weather/fuel context to help prioritize reconnaissance flight grids and ground patrols.</p>
 
       <h3>Why Flash Duration Matters</h3>
       <ul>
@@ -605,6 +669,8 @@
   <script>
     const CSV_URL = 'https://eloisearmour-dfpc.github.io/lightning/sleeper_lightning.csv';
     const CO_COUNTIES_URL = 'https://tigerweb.geo.census.gov/arcgis/rest/services/TIGERweb/State_County/MapServer/1/query?where=STATE%3D%2708%27&outFields=NAME&f=geojson';
+    const PSA_ERC_URL = 'https://services3.arcgis.com/T4QMspbfLg3qTGWY/arcgis/rest/services/PSA_ERC_and_BI_Percentiles_and_Trends/FeatureServer/0/query?where=1%3D1&geometry=-109.2,36.8,-101.9,41.2&geometryType=esriGeometryEnvelope&inSR=4326&spatialRel=esriSpatialRelIntersects&outFields=*&outSR=4326&f=geojson';
+    const RAWS_ERC_URL = 'https://services3.arcgis.com/T4QMspbfLg3qTGWY/arcgis/rest/services/NFDRS_ERC_and_BI_Percentiles_and_Trends/FeatureServer/0/query?where=1%3D1&geometry=-109.2,36.8,-101.9,41.2&geometryType=esriGeometryEnvelope&inSR=4326&spatialRel=esriSpatialRelIntersects&outFields=*&outSR=4326&f=geojson';
 
     let allStrikes = [];
     let filteredStrikes = [];
@@ -612,8 +678,8 @@
 
     // Default duration filter: Long (40-150 ms) + Extended (>150 ms)
     let selectedDurs = new Set(['LONG', 'EXTENDED']);
-    let selectedRains = new Set(); // empty = ALL
-    let selectedAges = new Set();  // empty = ALL
+    let selectedRains = new Set();
+    let selectedAges = new Set();
 
     // Initialize Full-Height Map
     const map = L.map('mainMap', { zoomControl: true }).setView([39.0, -105.5], 7);
@@ -630,6 +696,11 @@
 
     let countiesLayer = null;
     let countiesVisible = true;
+
+    let ercLayerGroup = L.layerGroup();
+    let ercVisible = false;
+    let ercLoaded = false;
+
     let markersLayer = L.layerGroup().addTo(map);
     let markerLookup = {};
 
@@ -656,7 +727,7 @@
         });
         if (countiesVisible) countiesLayer.addTo(map);
       })
-      .catch(() => { /* Optional reference layer */ });
+      .catch(() => {});
 
     function toggleCounties() {
       countiesVisible = !countiesVisible;
@@ -664,6 +735,91 @@
       if (!countiesLayer) return;
       if (countiesVisible) countiesLayer.addTo(map);
       else map.removeLayer(countiesLayer);
+    }
+
+    function getErcColor(pct) {
+      const val = parseFloat(pct);
+      if (isNaN(val)) return '#cbd5e1';
+      if (val >= 97) return '#ef4444';
+      if (val >= 90) return '#f97316';
+      if (val >= 80) return '#eab308';
+      if (val >= 61) return '#3b82f6';
+      return '#22c55e';
+    }
+
+    async function toggleErcLayer() {
+      ercVisible = !ercVisible;
+      const btn = document.getElementById('btnErc');
+      btn.classList.toggle('active', ercVisible);
+      document.getElementById('ercLegendBlock').style.display = ercVisible ? 'block' : 'none';
+
+      if (!ercVisible) {
+        map.removeLayer(ercLayerGroup);
+        return;
+      }
+
+      ercLayerGroup.addTo(map);
+      if (ercLoaded) return;
+
+      btn.innerText = 'Loading ERC...';
+      try {
+        const [psaRes, rawsRes] = await Promise.allSettled([
+          fetch(PSA_ERC_URL).then(r => r.json()),
+          fetch(RAWS_ERC_URL).then(r => r.json())
+        ]);
+
+        if (psaRes.status === 'fulfilled' && psaRes.value && psaRes.value.features) {
+          L.geoJSON(psaRes.value, {
+            style: (feature) => {
+              const p = feature.properties || {};
+              const pct = p.ERC_Percentile ?? p.ERC_Forecast_Percentile ?? p.Avg_ERC_Percentile;
+              return {
+                fillColor: getErcColor(pct),
+                color: '#334155',
+                weight: 1,
+                fillOpacity: 0.22
+              };
+            },
+            onEachFeature: (feature, layer) => {
+              const p = feature.properties || {};
+              const name = p.PSA_NAME || p.PSAName || p.NAT_CODE || 'PSA Zone';
+              const pct = p.ERC_Percentile ?? p.ERC_Forecast_Percentile ?? 'N/A';
+              layer.bindPopup(`<strong>PSA: ${name}</strong><br>ERC Percentile: ${pct}%`);
+            }
+          }).addTo(ercLayerGroup);
+        }
+
+        if (rawsRes.status === 'fulfilled' && rawsRes.value && rawsRes.value.features) {
+          L.geoJSON(rawsRes.value, {
+            pointToLayer: (feature, latlng) => {
+              const p = feature.properties || {};
+              const pct = p.ERC_Percentile ?? p.ERC_Forecast_Percentile;
+              return L.circleMarker(latlng, {
+                radius: 5,
+                fillColor: getErcColor(pct),
+                color: '#0f172a',
+                weight: 1,
+                fillOpacity: 0.9
+              });
+            },
+            onEachFeature: (feature, layer) => {
+              const p = feature.properties || {};
+              const stn = p.StationName || p.STA_NM || p.StationID || 'RAWS Station';
+              const pct = p.ERC_Percentile ?? p.ERC_Forecast_Percentile ?? 'N/A';
+              const ercVal = p.ERC ?? p.ERC_Observed ?? '';
+              layer.bindPopup(`<strong>RAWS: ${stn}</strong><br>ERC Percentile: ${pct}%${ercVal !== '' ? ` (ERC: ${ercVal})` : ''}`);
+            }
+          }).addTo(ercLayerGroup);
+        }
+
+        ercLoaded = true;
+      } catch (e) {
+        console.warn('ERC layer fetch error:', e);
+      } finally {
+        btn.innerText = 'ERC Percentiles';
+        // Keep strike markers on top of ERC polygons
+        markersLayer.eachLayer(m => { if (m.bringToFront) m.bringToFront(); });
+      }
     }
 
     function setBasemap(type) {
@@ -913,6 +1069,7 @@
     function fitMapToFiltered() {
       selectedStrikeId = null;
       document.querySelectorAll('tbody tr').forEach(tr => tr.classList.remove('selected-row'));
+      document.getElementById('wxStrip').style.display = 'none';
 
       if (filteredStrikes.length === 0) {
         map.setView([39.0, -105.5], 7);
@@ -920,6 +1077,40 @@
       }
       const group = L.featureGroup(Object.values(markerLookup));
       map.fitBounds(group.getBounds().pad(0.25), { maxZoom: 11 });
+    }
+
+    async function fetchPointNwsWeather(lat, lon) {
+      const strip = document.getElementById('wxStrip');
+      const txt = document.getElementById('wxStripText');
+      strip.style.display = 'block';
+      txt.innerText = `Checking NWS grid weather at ${lat.toFixed(4)}, ${lon.toFixed(4)}...`;
+
+      try {
+        const ptRes = await fetch(`https://api.weather.gov/points/${lat.toFixed(4)},${lon.toFixed(4)}`, {
+          headers: { 'Accept': 'application/geo+json' }
+        });
+        if (!ptRes.ok) throw new Error('Point lookup unavailable');
+        const ptData = await ptRes.json();
+        const hourlyUrl = ptData.properties && ptData.properties.forecastHourly;
+        if (!hourlyUrl) throw new Error('Hourly grid unavailable');
+
+        const hrRes = await fetch(hourlyUrl, { headers: { 'Accept': 'application/geo+json' } });
+        if (!hrRes.ok) throw new Error('Forecast unavailable');
+        const hrData = await hrRes.json();
+        const periods = hrData.properties && hrData.properties.periods;
+        if (!periods || periods.length === 0) throw new Error('No forecast periods');
+
+        const nowP = periods[0];
+        const temp = `${nowP.temperature}°${nowP.temperatureUnit}`;
+        const rh = (nowP.relativeHumidity && nowP.relativeHumidity.value != null)
+          ? `${nowP.relativeHumidity.value}%`
+          : 'N/A';
+        const wind = `${nowP.windSpeed} ${nowP.windDirection}`;
+
+        txt.innerHTML = `<strong>Temp:</strong> ${temp} &nbsp;|&nbsp; <strong>RH:</strong> ${rh} &nbsp;|&nbsp; <strong>Wind:</strong> ${wind} <span style="color:#64748b;">(${nowP.shortForecast})</span>`;
+      } catch (e) {
+        txt.innerText = `NWS surface forecast unavailable for ${lat.toFixed(4)}, ${lon.toFixed(4)}.`;
+      }
     }
 
     function selectStrike(id, scrollTable = false) {
@@ -933,6 +1124,8 @@
       map.setView([strike.lat, strike.lon], 12, { animate: true });
       const marker = markerLookup[id];
       if (marker) marker.openPopup();
+
+      fetchPointNwsWeather(strike.lat, strike.lon);
 
       if (scrollTable) {
         const row = document.getElementById(`row_${id}`);
