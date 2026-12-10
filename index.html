@@ -250,16 +250,6 @@
       flex-shrink: 0;
     }
 
-    .context-banner {
-      background: #f0fdf4;
-      border: 1px solid #bbf7d0;
-      border-radius: 6px;
-      padding: 7px 10px;
-      font-size: 11.5px;
-      color: #14532d;
-      line-height: 1.35;
-    }
-
     .panel {
       background: var(--surface);
       border: 1px solid var(--border-light);
@@ -360,7 +350,7 @@
       display: flex;
       flex-direction: column;
       flex: 1;
-      min-height: 210px;
+      min-height: 220px;
       overflow: hidden;
     }
     .table-bar {
@@ -503,12 +493,6 @@
       color: var(--muted);
       line-height: 1.4;
     }
-    .footer-note a {
-      color: var(--primary);
-      font-weight: 600;
-      text-decoration: none;
-    }
-    .footer-note a:hover { text-decoration: underline; }
 
     .empty-state {
       text-align: center;
@@ -643,10 +627,6 @@
 
     <!-- Right Filter, Target List & Export Sidebar -->
     <aside class="sidebar">
-      <div class="context-banner">
-        <strong>Why Duration Matters:</strong> Longer-duration flashes (≥ 40 ms) maintain sustained current that transfers more heat into fuels, increasing ignition and holdover probability compared to brief flashes.
-      </div>
-
       <div class="panel">
         <div class="filter-group">
           <div class="filter-header">
@@ -737,7 +717,6 @@
       </div>
 
       <div class="footer-note">
-        <strong>DFPC Intel Shop</strong> • Questions or feedback: <strong>Eloise Morgan-Armour</strong> (<a href="mailto:eloise.armour@state.co.us">eloise.armour@state.co.us</a>)<br>
         <strong>Sources:</strong> NOAA GOES-18/19 GLM (~8–14 km footprint), NOAA MRMS (1 km rain), NWS Forecast Grid, NIFC/FEMS PSA ERC. Supplemental situational awareness only.
       </div>
     </aside>
@@ -786,8 +765,10 @@
     let selectedRains = new Set();
     let selectedAges = new Set();
 
-    // Initialize Full-Height Map
+    // Initialize Full-Height Map with custom panes so lightning bolts always sit above polygons
     const map = L.map('mainMap', { zoomControl: true }).setView([39.0, -105.5], 7);
+    map.createPane('refPolygons');
+    map.getPane('refPolygons').style.zIndex = 350;
 
     const topoLayer = L.tileLayer(
       'https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}',
@@ -814,6 +795,7 @@
       .then(r => r.json())
       .then(geojson => {
         countiesLayer = L.geoJSON(geojson, {
+          pane: 'refPolygons',
           style: {
             color: '#475569',
             weight: 1.2,
@@ -822,7 +804,10 @@
           },
           onEachFeature: (feature, layer) => {
             if (feature.properties && feature.properties.NAME) {
-              layer.bindTooltip(feature.properties.NAME + ' County', {
+              const label = /county/i.test(feature.properties.NAME)
+                ? feature.properties.NAME
+                : `${feature.properties.NAME} County`;
+              layer.bindTooltip(label, {
                 sticky: true,
                 direction: 'top',
                 opacity: 0.85
@@ -844,7 +829,6 @@
 
     function extractPsaPercentile(props) {
       if (!props) return null;
-      // Search dynamically for any ERC percentile field name used by NIFC/FEMS
       const priorityKeys = [
         'ERC_Percentile', 'ERC_Forecast_Percentile', 'Avg_ERC_Percentile',
         'ERCPerc', 'ERC_PCT', 'ERC_Pct', 'Percentile'
@@ -893,6 +877,7 @@
 
         if (data && data.features && data.features.length > 0) {
           L.geoJSON(data, {
+            pane: 'refPolygons',
             style: (feature) => {
               const pct = extractPsaPercentile(feature.properties);
               return {
@@ -969,11 +954,12 @@
       return 'WET';
     }
 
-    function getAgeColor(ageWindow) {
-      if (ageWindow === '0-12h') return '#dc2626';   // Red (Most Recent)
-      if (ageWindow === '12-24h') return '#ea580c';  // Orange
-      if (ageWindow === '24-48h') return '#2563eb';  // Blue
-      return '#64748b';                              // Slate/Gray (48-72h Oldest)
+    function getAgeColor(ageWindow, ageHours) {
+      const w = String(ageWindow || '').trim();
+      if (w === '0-12h' || (!w && ageHours <= 12)) return '#dc2626';   // Red (Most Recent)
+      if (w === '12-24h' || (!w && ageHours <= 24)) return '#ea580c';  // Orange
+      if (w === '24-48h' || (!w && ageHours <= 48)) return '#2563eb';  // Blue
+      return '#64748b';                                                // Slate/Gray (48-72h Oldest)
     }
 
     function getAgeBadgeClass(ageWindow) {
@@ -983,8 +969,8 @@
       return 'age-48-72';
     }
 
-    function createBoltIcon(ageWindow, isWet, isSelected, durationMs) {
-      const color = isSelected ? '#16a34a' : getAgeColor(ageWindow);
+    function createBoltIcon(ageWindow, ageHours, isWet, isSelected, durationMs) {
+      const color = isSelected ? '#16a34a' : getAgeColor(ageWindow, ageHours);
       const size = Math.min(34, Math.max(22, Math.round(durationMs / 45) + 20));
       const boxSize = isWet || isSelected ? size + 8 : size + 2;
 
@@ -1180,7 +1166,8 @@
         const isSelected = s.id === selectedStrikeId;
 
         const marker = L.marker([s.lat, s.lon], {
-          icon: createBoltIcon(s.ageWindow, isWet, isSelected, s.durationMs)
+          icon: createBoltIcon(s.ageWindow, s.ageHours, isWet, isSelected, s.durationMs),
+          zIndexOffset: isSelected ? 1000 : 500
         });
 
         marker.bindPopup(`
@@ -1243,7 +1230,6 @@
         const dailyData = await dailyRes.json();
         const periods = dailyData.properties && dailyData.properties.periods ? dailyData.properties.periods : [];
 
-        // Extract next Daytime High and Overnight Low
         const daytimeP = periods.find(p => p.isDaytime) || periods[0];
         const nighttimeP = periods.find(p => !p.isDaytime) || periods[1];
 
@@ -1251,7 +1237,6 @@
         const lowStr = nighttimeP ? `${nighttimeP.temperature}°${nighttimeP.temperatureUnit}` : 'N/A';
         const windStr = daytimeP ? `${daytimeP.windSpeed} ${daytimeP.windDirection}` : 'N/A';
 
-        // Compute Forecast Min RH over next 24 hours from hourly grid
         let minRhStr = 'N/A';
         if (hourlyRes.ok) {
           const hourlyData = await hourlyRes.json();
