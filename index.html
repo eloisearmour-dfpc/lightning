@@ -22,8 +22,8 @@
       --wet-bg: #eff6ff;
       --wet-text: #1d4ed8;
       --wet-border: #bfdbfe;
-      --row-selected: #ecfdf5;
-      --row-checked: #fefce8;
+      --row-checked: #ecfdf5;
+      --row-focused: #f8fafc;
     }
 
     * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -341,7 +341,20 @@
       margin-bottom: 3px;
       display: flex;
       justify-content: space-between;
+      align-items: center;
     }
+    .wx-close-btn {
+      background: none;
+      border: none;
+      color: var(--muted);
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      padding: 0 3px;
+      line-height: 1;
+    }
+    .wx-close-btn:hover { color: var(--text); }
+
     .wx-grid {
       display: grid;
       grid-template-columns: repeat(3, 1fr);
@@ -461,12 +474,11 @@
     tbody tr { cursor: pointer; }
     tbody tr:hover td { background: #f8fafc; }
     tbody tr.checked-row td {
-      background: var(--row-selected);
+      background: var(--row-checked);
     }
     tbody tr.focused-row td {
-      background: #dcfce7;
-      border-top: 1px solid #86efac;
-      border-bottom: 1px solid #86efac;
+      border-top: 1px solid #94a3b8;
+      border-bottom: 1px solid #94a3b8;
     }
 
     .rain-badge {
@@ -534,8 +546,8 @@
       color: var(--muted);
     }
     .export-scope-tag {
-      font-size: 10px;
-      font-weight: 700;
+      font-size: 10.5px;
+      font-weight: 600;
       color: var(--primary);
     }
     .export-grid {
@@ -664,7 +676,7 @@
         <button class="map-tool-btn" id="btnSat" onclick="setBasemap('sat')">Satellite</button>
         <button class="map-tool-btn active" id="btnCounties" onclick="toggleCounties()">CO Counties</button>
         <button class="map-tool-btn" id="btnErc" onclick="toggleErcLayer()">PSA ERC %</button>
-        <button class="map-tool-btn" id="btnAreaSelect" onclick="toggleAreaSelectMode()" title="Click and drag a box on the map to select multiple strikes">⬚ Select Area</button>
+        <button class="map-tool-btn" id="btnAreaSelect" onclick="toggleAreaSelectMode()" title="Click and drag a box on the map to select multiple strikes">Select Area</button>
         <button class="map-tool-btn" onclick="fitMapToFiltered()">Reset Extent</button>
       </div>
 
@@ -746,10 +758,10 @@
       <!-- Selected Strike Daily Forecast High/Low & Min RH Strip -->
       <div class="wx-strip" id="wxStrip">
         <div class="wx-strip-title">
-          <span>Target Operational Forecast (NWS)</span>
-          <span id="wxStripCoords"></span>
+          <span>Target Forecast (NWS) — <span id="wxStripCoords" style="font-weight:600; color:#0f172a;"></span></span>
+          <button class="wx-close-btn" onclick="dismissForecastStrip()" title="Close forecast card">✕</button>
         </div>
-        <div id="wxStripContent">Select a strike to view daily High/Low forecast &amp; Min RH...</div>
+        <div id="wxStripContent">Click a strike to view daily High/Low forecast &amp; Min RH...</div>
       </div>
 
       <!-- Sortable Strike List with Multi-Select Checkboxes -->
@@ -784,16 +796,16 @@
         </div>
       </div>
 
-      <!-- Unified File Exports -->
+      <!-- File Exports -->
       <div class="panel">
         <div class="export-header">
-          <span class="export-title">Unified Spatial Export</span>
-          <span class="export-scope-tag" id="exportScopeTag">Exporting All Filtered</span>
+          <span class="export-title">Export Data</span>
+          <span class="export-scope-tag" id="exportScopeTag">All filtered</span>
         </div>
         <div class="export-grid">
-          <button class="export-btn" id="btnExpGeo" onclick="exportGeoJSON()">⬇ GeoJSON</button>
-          <button class="export-btn" id="btnExpKml" onclick="exportKML()">⬇ KML</button>
-          <button class="export-btn secondary" id="btnExpCsv" onclick="exportCSV()">⬇ CSV</button>
+          <button class="export-btn" id="btnExpGeo" onclick="exportGeoJSON()">GeoJSON</button>
+          <button class="export-btn" id="btnExpKml" onclick="exportKML()">KML</button>
+          <button class="export-btn secondary" id="btnExpCsv" onclick="exportCSV()">CSV</button>
         </div>
       </div>
 
@@ -841,8 +853,8 @@
 
     let allStrikes = [];
     let filteredStrikes = [];
-    let focusedStrikeId = null;          // Single row currently inspected for NWS weather
-    let selectedForExportIds = new Set(); // Multi-selected strike IDs for unified export
+    let focusedStrikeId = null;          // Inspected target for NWS forecast
+    let selectedForExportIds = new Set(); // Checked / area-selected strikes for export
 
     // Default duration filter: Long (40-150 ms) + Extended (>150 ms)
     let selectedDurs = new Set(['LONG', 'EXTENDED']);
@@ -935,12 +947,9 @@
       isDrawingBox = false;
       const bounds = L.latLngBounds(boxStartLatLng, e.latlng);
 
-      // Select all filtered strikes inside the drawn rectangle
-      let addedCount = 0;
       filteredStrikes.forEach(s => {
         if (bounds.contains([s.lat, s.lon])) {
           selectedForExportIds.add(s.id);
-          addedCount++;
         }
       });
 
@@ -1116,10 +1125,10 @@
 
     function getAgeColor(ageWindow, ageHours) {
       const w = String(ageWindow || '').trim();
-      if (w === '0-12h' || (!w && ageHours <= 12)) return '#dc2626';   // Red (Most Recent)
-      if (w === '12-24h' || (!w && ageHours <= 24)) return '#ea580c';  // Orange
-      if (w === '24-48h' || (!w && ageHours <= 48)) return '#2563eb';  // Blue
-      return '#64748b';                                                // Slate/Gray (48-72h Oldest)
+      if (w === '0-12h' || (!w && ageHours <= 12)) return '#dc2626';
+      if (w === '12-24h' || (!w && ageHours <= 24)) return '#ea580c';
+      if (w === '24-48h' || (!w && ageHours <= 48)) return '#2563eb';
+      return '#64748b';
     }
 
     function getAgeBadgeClass(ageWindow) {
@@ -1129,10 +1138,11 @@
       return 'age-48-72';
     }
 
-    function createBoltIcon(ageWindow, ageHours, isWet, isChecked, isFocused, durationMs) {
+    // Green ring ONLY reflects whether the strike is checked/selected for export
+    function createBoltIcon(ageWindow, ageHours, isWet, isChecked, durationMs) {
       const color = getAgeColor(ageWindow, ageHours);
       const size = Math.min(34, Math.max(22, Math.round(durationMs / 45) + 20));
-      const hasHalo = isChecked || isFocused || isWet;
+      const hasHalo = isChecked || isWet;
       const boxSize = hasHalo ? size + 10 : size + 2;
 
       const svg = `
@@ -1146,7 +1156,7 @@
       `;
 
       let html = svg;
-      if (isChecked || isFocused) {
+      if (isChecked) {
         html = `<div class="bolt-selected-halo">${svg}</div>`;
       } else if (isWet) {
         html = `<div class="bolt-wet-halo">${svg}</div>`;
@@ -1259,7 +1269,7 @@
       renderDashboard(true);
     }
 
-    /* Multi-Select & Unified Export UI Sync */
+    /* Multi-Select & Export UI Sync */
     function toggleStrikeCheckbox(id, checked) {
       if (checked) selectedForExportIds.add(id);
       else selectedForExportIds.delete(id);
@@ -1305,16 +1315,16 @@
       if (count > 0) {
         clearBtn.style.display = 'inline-block';
         clearBtn.innerText = `Clear Selected (${count})`;
-        scopeTag.innerText = `Exporting ${count} Selected`;
-        btnGeo.innerText = `⬇ GeoJSON (${count})`;
-        btnKml.innerText = `⬇ KML (${count})`;
-        btnCsv.innerText = `⬇ CSV (${count})`;
+        scopeTag.innerText = `Selected (${count})`;
+        btnGeo.innerText = `GeoJSON (${count})`;
+        btnKml.innerText = `KML (${count})`;
+        btnCsv.innerText = `CSV (${count})`;
       } else {
         clearBtn.style.display = 'none';
-        scopeTag.innerText = `Exporting All Filtered (${filteredStrikes.length})`;
-        btnGeo.innerText = `⬇ GeoJSON`;
-        btnKml.innerText = `⬇ KML`;
-        btnCsv.innerText = `⬇ CSV`;
+        scopeTag.innerText = `All filtered (${filteredStrikes.length})`;
+        btnGeo.innerText = `GeoJSON`;
+        btnKml.innerText = `KML`;
+        btnCsv.innerText = `CSV`;
       }
 
       if (selectAllChk) {
@@ -1365,12 +1375,12 @@
         const coordStr = `${s.lat.toFixed(4)}, ${s.lon.toFixed(4)}`;
         const durLabel = s.durBucket === 'SHORT' ? 'Short' : (s.durBucket === 'EXTENDED' ? 'Extended' : 'Long');
 
-        let rowClass = '';
-        if (isFocused) rowClass = 'focused-row';
-        else if (isChecked) rowClass = 'checked-row';
+        const classes = [];
+        if (isChecked) classes.push('checked-row');
+        if (isFocused) classes.push('focused-row');
 
         return `
-          <tr id="row_${s.id}" class="${rowClass}" onclick="focusStrike('${s.id}')">
+          <tr id="row_${s.id}" class="${classes.join(' ')}" onclick="focusStrike('${s.id}')">
             <td class="chk-col" onclick="event.stopPropagation()">
               <input type="checkbox" ${isChecked ? 'checked' : ''} onchange="toggleStrikeCheckbox('${s.id}', this.checked)" />
             </td>
@@ -1402,8 +1412,8 @@
         const isFocused = s.id === focusedStrikeId;
 
         const marker = L.marker([s.lat, s.lon], {
-          icon: createBoltIcon(s.ageWindow, s.ageHours, isWet, isChecked, isFocused, s.durationMs),
-          zIndexOffset: (isFocused || isChecked) ? 1000 : 500
+          icon: createBoltIcon(s.ageWindow, s.ageHours, isWet, isChecked, s.durationMs),
+          zIndexOffset: isChecked ? 1000 : (isFocused ? 800 : 500)
         });
 
         marker.bindPopup(`
@@ -1414,7 +1424,7 @@
             <strong>Coords:</strong> ${s.lat.toFixed(4)}, ${s.lon.toFixed(4)}<br>
             <label style="display:inline-flex; align-items:center; gap:5px; margin-top:6px; font-weight:700; color:#14532d; cursor:pointer;">
               <input type="checkbox" ${isChecked ? 'checked' : ''} onchange="toggleStrikeCheckbox('${s.id}', this.checked)" />
-              Include in Unified Export
+              Select for Export
             </label>
           </div>
         `);
@@ -1430,11 +1440,15 @@
       if (fitBounds) fitMapToFiltered();
     }
 
-    function fitMapToFiltered() {
+    function dismissForecastStrip() {
       focusedStrikeId = null;
       document.getElementById('wxStrip').style.display = 'none';
+      map.closePopup();
       renderTable();
-      renderMapMarkers(false);
+    }
+
+    function fitMapToFiltered() {
+      dismissForecastStrip();
 
       if (filteredStrikes.length === 0) {
         map.setView([39.0, -105.5], 7);
@@ -1520,7 +1534,6 @@
 
       focusedStrikeId = id;
       renderTable();
-      renderMapMarkers(false);
 
       map.setView([strike.lat, strike.lon], 12, { animate: true });
       const marker = markerLookup[id];
