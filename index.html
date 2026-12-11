@@ -23,7 +23,6 @@
       --wet-text: #1d4ed8;
       --wet-border: #bfdbfe;
       --row-checked: #ecfdf5;
-      --row-focused: #f8fafc;
     }
 
     * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -261,7 +260,7 @@
 
     /* Right Control & Table Sidebar */
     .sidebar {
-      width: 465px;
+      width: 475px;
       max-width: 100%;
       background: var(--bg);
       border-left: 1px solid var(--border);
@@ -476,9 +475,9 @@
     tbody tr.checked-row td {
       background: var(--row-checked);
     }
-    tbody tr.focused-row td {
-      border-top: 1px solid #94a3b8;
-      border-bottom: 1px solid #94a3b8;
+    tbody tr.wx-active-row td {
+      border-top: 1.5px solid var(--primary);
+      border-bottom: 1.5px solid var(--primary);
     }
 
     .rain-badge {
@@ -514,22 +513,40 @@
       font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
       font-size: 11px;
     }
-    .copy-btn {
-      display: inline-block;
+    .row-actions {
+      display: flex;
+      gap: 4px;
       margin-top: 3px;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+    .mini-btn {
       padding: 2px 6px;
       font-size: 10px;
       font-weight: 600;
       border: 1px solid var(--border);
       background: #ffffff;
+      color: var(--text);
       border-radius: 3px;
       cursor: pointer;
     }
-    .copy-btn:hover { background: #f1f5f9; }
-    .copy-btn.copied {
+    .mini-btn:hover { background: #f1f5f9; }
+    .mini-btn.copied {
       background: #16a34a;
       color: #ffffff;
       border-color: #16a34a;
+    }
+    .mini-btn.wx-btn {
+      border-color: #bbf7d0;
+      background: #f0fdf4;
+      color: var(--primary);
+    }
+    .mini-btn.wx-btn:hover {
+      background: #dcfce7;
+    }
+    .mini-btn.wx-btn.active-wx {
+      background: var(--primary);
+      color: #ffffff;
+      border-color: var(--primary);
     }
 
     /* Export Panel */
@@ -755,13 +772,13 @@
         </div>
       </div>
 
-      <!-- Selected Strike Daily Forecast High/Low & Min RH Strip -->
+      <!-- On-Demand NWS Forecast Card -->
       <div class="wx-strip" id="wxStrip">
         <div class="wx-strip-title">
-          <span>Target Forecast (NWS) — <span id="wxStripCoords" style="font-weight:600; color:#0f172a;"></span></span>
-          <button class="wx-close-btn" onclick="dismissForecastStrip()" title="Close forecast card">✕</button>
+          <span>NWS Forecast — <span id="wxStripCoords" style="font-weight:600; color:#0f172a;"></span></span>
+          <button class="wx-close-btn" onclick="dismissForecastStrip()" title="Close forecast">✕</button>
         </div>
-        <div id="wxStripContent">Click a strike to view daily High/Low forecast &amp; Min RH...</div>
+        <div id="wxStripContent"></div>
       </div>
 
       <!-- Sortable Strike List with Multi-Select Checkboxes -->
@@ -853,7 +870,7 @@
 
     let allStrikes = [];
     let filteredStrikes = [];
-    let focusedStrikeId = null;          // Inspected target for NWS forecast
+    let activeWxStrikeId = null;          // Strike whose NWS forecast is currently displayed
     let selectedForExportIds = new Set(); // Checked / area-selected strikes for export
 
     // Default duration filter: Long (40-150 ms) + Extended (>150 ms)
@@ -1138,7 +1155,6 @@
       return 'age-48-72';
     }
 
-    // Green ring ONLY reflects whether the strike is checked/selected for export
     function createBoltIcon(ageWindow, ageHours, isWet, isChecked, durationMs) {
       const color = getAgeColor(ageWindow, ageHours);
       const size = Math.min(34, Math.max(22, Math.round(durationMs / 45) + 20));
@@ -1371,16 +1387,16 @@
       tbody.innerHTML = filteredStrikes.map(s => {
         const isDry = s.rainIn <= 0.10;
         const isChecked = selectedForExportIds.has(s.id);
-        const isFocused = s.id === focusedStrikeId;
+        const isWxActive = s.id === activeWxStrikeId;
         const coordStr = `${s.lat.toFixed(4)}, ${s.lon.toFixed(4)}`;
         const durLabel = s.durBucket === 'SHORT' ? 'Short' : (s.durBucket === 'EXTENDED' ? 'Extended' : 'Long');
 
         const classes = [];
         if (isChecked) classes.push('checked-row');
-        if (isFocused) classes.push('focused-row');
+        if (isWxActive) classes.push('wx-active-row');
 
         return `
-          <tr id="row_${s.id}" class="${classes.join(' ')}" onclick="focusStrike('${s.id}')">
+          <tr id="row_${s.id}" class="${classes.join(' ')}" onclick="zoomToStrike('${s.id}')">
             <td class="chk-col" onclick="event.stopPropagation()">
               <input type="checkbox" ${isChecked ? 'checked' : ''} onchange="toggleStrikeCheckbox('${s.id}', this.checked)" />
             </td>
@@ -1394,8 +1410,11 @@
             </td>
             <td><span class="rain-badge ${isDry ? 'rain-dry' : 'rain-wet'}">${s.rainIn.toFixed(2)}"</span></td>
             <td class="coord-cell">
-              ${coordStr}<br>
-              <button class="copy-btn" onclick="event.stopPropagation(); copyCoords('${coordStr}', this)">Copy</button>
+              ${coordStr}
+              <div class="row-actions" onclick="event.stopPropagation()">
+                <button class="mini-btn" onclick="copyCoords('${coordStr}', this)">Copy</button>
+                <button class="mini-btn wx-btn ${isWxActive ? 'active-wx' : ''}" onclick="viewStrikeForecast('${s.id}')">NWS Forecast</button>
+              </div>
             </td>
           </tr>
         `;
@@ -1409,11 +1428,10 @@
       filteredStrikes.forEach(s => {
         const isWet = s.rainIn > 0.10;
         const isChecked = selectedForExportIds.has(s.id);
-        const isFocused = s.id === focusedStrikeId;
 
         const marker = L.marker([s.lat, s.lon], {
           icon: createBoltIcon(s.ageWindow, s.ageHours, isWet, isChecked, s.durationMs),
-          zIndexOffset: isChecked ? 1000 : (isFocused ? 800 : 500)
+          zIndexOffset: isChecked ? 1000 : 500
         });
 
         marker.bindPopup(`
@@ -1422,15 +1440,21 @@
             <strong>Age:</strong> ${s.ageHours.toFixed(1)} hrs (${s.ageWindow})<br>
             <strong>24h Radar Rain:</strong> ${s.rainIn.toFixed(2)}"<br>
             <strong>Coords:</strong> ${s.lat.toFixed(4)}, ${s.lon.toFixed(4)}<br>
-            <label style="display:inline-flex; align-items:center; gap:5px; margin-top:6px; font-weight:700; color:#14532d; cursor:pointer;">
-              <input type="checkbox" ${isChecked ? 'checked' : ''} onchange="toggleStrikeCheckbox('${s.id}', this.checked)" />
-              Select for Export
-            </label>
+            <div style="margin-top:6px; display:flex; flex-direction:column; gap:5px;">
+              <label style="display:inline-flex; align-items:center; gap:5px; font-weight:700; color:#14532d; cursor:pointer;">
+                <input type="checkbox" ${isChecked ? 'checked' : ''} onchange="toggleStrikeCheckbox('${s.id}', this.checked)" />
+                Select for Export
+              </label>
+              <button onclick="viewStrikeForecast('${s.id}')" style="background:#f0fdf4; border:1px solid #86efac; color:#14532d; font-weight:700; font-size:11px; padding:4px 8px; border-radius:4px; cursor:pointer;">
+                View NWS Forecast
+              </button>
+            </div>
           </div>
         `);
 
         marker.on('click', () => {
-          focusStrike(s.id, true);
+          const row = document.getElementById(`row_${s.id}`);
+          if (row) row.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
         });
 
         marker.addTo(markersLayer);
@@ -1441,14 +1465,14 @@
     }
 
     function dismissForecastStrip() {
-      focusedStrikeId = null;
+      activeWxStrikeId = null;
       document.getElementById('wxStrip').style.display = 'none';
-      map.closePopup();
       renderTable();
     }
 
     function fitMapToFiltered() {
       dismissForecastStrip();
+      map.closePopup();
 
       if (filteredStrikes.length === 0) {
         map.setView([39.0, -105.5], 7);
@@ -1458,17 +1482,31 @@
       map.fitBounds(group.getBounds().pad(0.25), { maxZoom: 11 });
     }
 
-    async function fetchOperationalForecast(lat, lon) {
+    function zoomToStrike(id) {
+      const strike = filteredStrikes.find(s => s.id === id);
+      if (!strike) return;
+      map.setView([strike.lat, strike.lon], 12, { animate: true });
+      const marker = markerLookup[id];
+      if (marker) marker.openPopup();
+    }
+
+    async function viewStrikeForecast(id) {
+      const strike = filteredStrikes.find(s => s.id === id);
+      if (!strike) return;
+
+      activeWxStrikeId = id;
+      renderTable();
+
       const strip = document.getElementById('wxStrip');
       const coordsSpan = document.getElementById('wxStripCoords');
       const content = document.getElementById('wxStripContent');
 
       strip.style.display = 'block';
-      coordsSpan.innerText = `${lat.toFixed(3)}, ${lon.toFixed(3)}`;
+      coordsSpan.innerText = `${strike.lat.toFixed(3)}, ${strike.lon.toFixed(3)}`;
       content.innerText = 'Fetching NWS daily High/Low & Min RH forecast...';
 
       try {
-        const ptRes = await fetch(`https://api.weather.gov/points/${lat.toFixed(4)},${lon.toFixed(4)}`, {
+        const ptRes = await fetch(`https://api.weather.gov/points/${strike.lat.toFixed(4)},${strike.lon.toFixed(4)}`, {
           headers: { 'Accept': 'application/geo+json' }
         });
         if (!ptRes.ok) throw new Error('Point lookup unavailable');
@@ -1524,26 +1562,7 @@
           </div>
         `;
       } catch (e) {
-        content.innerText = `NWS forecast grid unavailable for ${lat.toFixed(4)}, ${lon.toFixed(4)}.`;
-      }
-    }
-
-    function focusStrike(id, scrollTable = false) {
-      const strike = filteredStrikes.find(s => s.id === id);
-      if (!strike) return;
-
-      focusedStrikeId = id;
-      renderTable();
-
-      map.setView([strike.lat, strike.lon], 12, { animate: true });
-      const marker = markerLookup[id];
-      if (marker) marker.openPopup();
-
-      fetchOperationalForecast(strike.lat, strike.lon);
-
-      if (scrollTable) {
-        const row = document.getElementById(`row_${id}`);
-        if (row) row.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        content.innerText = `NWS forecast grid unavailable for ${strike.lat.toFixed(4)}, ${strike.lon.toFixed(4)}.`;
       }
     }
 
