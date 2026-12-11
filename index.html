@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Colorado MMA Lightning Intel | DFPC Intelligence Unit</title>
+  <title>DFPC MMA Lightning Tool</title>
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <style>
@@ -23,6 +23,7 @@
       --wet-text: #1d4ed8;
       --wet-border: #bfdbfe;
       --row-selected: #ecfdf5;
+      --row-checked: #fefce8;
     }
 
     * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -54,25 +55,15 @@
     .topbar-left {
       display: flex;
       align-items: center;
-      gap: 10px;
+      gap: 12px;
     }
     .topbar h1 {
       font-size: 16px;
       font-weight: 700;
       letter-spacing: 0.2px;
     }
-    .shop-badge {
-      background: rgba(255,255,255,0.18);
-      border: 1px solid rgba(255,255,255,0.28);
-      padding: 2px 8px;
-      border-radius: 4px;
-      font-size: 10.5px;
-      font-weight: 700;
-      text-transform: uppercase;
-      letter-spacing: 0.4px;
-    }
     .status-pill {
-      background: rgba(255,255,255,0.12);
+      background: rgba(255,255,255,0.14);
       padding: 3px 10px;
       border-radius: 999px;
       font-size: 11.5px;
@@ -114,6 +105,9 @@
       height: 100%;
       z-index: 1;
     }
+    #mainMap.selecting-area {
+      cursor: crosshair !important;
+    }
 
     /* Floating Map Controls */
     .map-toolbar {
@@ -145,6 +139,28 @@
       background: var(--primary);
       color: #ffffff;
       border-color: var(--primary);
+    }
+    .map-tool-btn.area-active {
+      background: #b45309;
+      color: #ffffff;
+      border-color: #b45309;
+    }
+
+    /* Area Selection Instruction Banner */
+    .area-hint-banner {
+      display: none;
+      position: absolute;
+      top: 56px;
+      right: 12px;
+      z-index: 500;
+      background: #fef3c7;
+      border: 1px solid #f59e0b;
+      color: #92400e;
+      padding: 6px 10px;
+      border-radius: 5px;
+      font-size: 11.5px;
+      font-weight: 600;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.1);
     }
 
     .map-legend {
@@ -190,6 +206,14 @@
       background: rgba(37, 99, 235, 0.14);
       display: inline-block;
     }
+    .selected-ring-swatch {
+      width: 13px;
+      height: 13px;
+      border-radius: 50%;
+      border: 2px solid #16a34a;
+      background: rgba(22, 163, 74, 0.22);
+      display: inline-block;
+    }
     .erc-scale {
       display: flex;
       gap: 3px;
@@ -226,7 +250,7 @@
     }
     .bolt-selected-halo {
       border-radius: 50%;
-      background: rgba(22, 163, 74, 0.22);
+      background: rgba(22, 163, 74, 0.24);
       border: 2px solid #16a34a;
       display: flex;
       align-items: center;
@@ -237,7 +261,7 @@
 
     /* Right Control & Table Sidebar */
     .sidebar {
-      width: 445px;
+      width: 465px;
       max-width: 100%;
       background: var(--bg);
       border-left: 1px solid var(--border);
@@ -360,6 +384,12 @@
       display: flex;
       justify-content: space-between;
       align-items: center;
+      gap: 6px;
+    }
+    .table-bar-left {
+      display: flex;
+      align-items: center;
+      gap: 6px;
     }
     .table-bar span {
       font-size: 11px;
@@ -367,6 +397,19 @@
       text-transform: uppercase;
       color: var(--muted);
     }
+    .clear-sel-btn {
+      display: none;
+      font-size: 10px;
+      font-weight: 700;
+      padding: 2px 6px;
+      border-radius: 4px;
+      border: 1px solid #86efac;
+      background: #dcfce7;
+      color: #14532d;
+      cursor: pointer;
+    }
+    .clear-sel-btn:hover { background: #bbf7d0; }
+
     .sort-select {
       font-size: 11px;
       padding: 3px 6px;
@@ -392,20 +435,36 @@
       font-weight: 700;
       text-transform: uppercase;
       color: var(--muted);
-      padding: 6px 8px;
+      padding: 6px 7px;
       border-bottom: 1px solid var(--border);
       z-index: 2;
     }
     td {
-      padding: 6px 8px;
+      padding: 6px 7px;
       border-bottom: 1px solid var(--border-light);
       vertical-align: middle;
       font-size: 12px;
     }
+    th.chk-col, td.chk-col {
+      width: 28px;
+      text-align: center;
+      padding-left: 8px;
+      padding-right: 4px;
+    }
+    input[type="checkbox"] {
+      width: 14px;
+      height: 14px;
+      accent-color: var(--primary);
+      cursor: pointer;
+    }
+
     tbody tr { cursor: pointer; }
     tbody tr:hover td { background: #f8fafc; }
-    tbody tr.selected-row td {
+    tbody tr.checked-row td {
       background: var(--row-selected);
+    }
+    tbody tr.focused-row td {
+      background: #dcfce7;
       border-top: 1px solid #86efac;
       border-bottom: 1px solid #86efac;
     }
@@ -462,12 +521,22 @@
     }
 
     /* Export Panel */
+    .export-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 6px;
+    }
     .export-title {
       font-size: 10.5px;
       font-weight: 700;
       text-transform: uppercase;
       color: var(--muted);
-      margin-bottom: 6px;
+    }
+    .export-scope-tag {
+      font-size: 10px;
+      font-weight: 700;
+      color: var(--primary);
     }
     .export-grid {
       display: grid;
@@ -577,8 +646,7 @@
   <!-- Top Header -->
   <header class="topbar">
     <div class="topbar-left">
-      <h1>Colorado MMA Lightning Intel</h1>
-      <span class="shop-badge">DFPC Intel Unit</span>
+      <h1>DFPC MMA Lightning Tool</h1>
       <span class="status-pill" id="lastUpdated">Loading NOAA satellite &amp; radar feed...</span>
     </div>
     <div class="topbar-actions">
@@ -596,7 +664,12 @@
         <button class="map-tool-btn" id="btnSat" onclick="setBasemap('sat')">Satellite</button>
         <button class="map-tool-btn active" id="btnCounties" onclick="toggleCounties()">CO Counties</button>
         <button class="map-tool-btn" id="btnErc" onclick="toggleErcLayer()">PSA ERC %</button>
+        <button class="map-tool-btn" id="btnAreaSelect" onclick="toggleAreaSelectMode()" title="Click and drag a box on the map to select multiple strikes">⬚ Select Area</button>
         <button class="map-tool-btn" onclick="fitMapToFiltered()">Reset Extent</button>
+      </div>
+
+      <div class="area-hint-banner" id="areaHintBanner">
+        Click and drag a box on the map to select all strikes inside that area (or press Esc to cancel)
       </div>
 
       <div id="mainMap"></div>
@@ -608,9 +681,10 @@
         <div class="legend-item"><span class="bolt-swatch" style="color:#2563eb;">⚡</span> 24–48 hrs</div>
         <div class="legend-item"><span class="bolt-swatch" style="color:#64748b;">⚡</span> 48–72 hrs (Oldest)</div>
 
-        <div class="legend-title" style="margin-top:4px; padding-top:4px; border-top:1px solid #e2e8f0;">24-Hr Radar Rain (NOAA MRMS)</div>
+        <div class="legend-title" style="margin-top:4px; padding-top:4px; border-top:1px solid #e2e8f0;">24-Hr Radar Rain &amp; Selection</div>
         <div class="legend-item"><span class="bolt-swatch" style="color:#0f172a;">⚡</span> Solid Bolt: ≤ 0.10" (Dry)</div>
         <div class="legend-item"><span class="rain-ring-swatch"></span> Blue Ring: &gt; 0.10" (Measurable Rain)</div>
+        <div class="legend-item"><span class="selected-ring-swatch"></span> Green Ring: Selected for Export</div>
 
         <div id="ercLegendBlock" style="display:none; margin-top:4px; padding-top:4px; border-top:1px solid #e2e8f0;">
           <div class="legend-title">PSA ERC Percentile (NIFC/FEMS)</div>
@@ -678,10 +752,13 @@
         <div id="wxStripContent">Select a strike to view daily High/Low forecast &amp; Min RH...</div>
       </div>
 
-      <!-- Sortable Strike List -->
+      <!-- Sortable Strike List with Multi-Select Checkboxes -->
       <div class="table-panel">
         <div class="table-bar">
-          <span id="resultCount">0 Strikes Shown</span>
+          <div class="table-bar-left">
+            <span id="resultCount">0 Strikes Shown</span>
+            <button class="clear-sel-btn" id="clearSelBtn" onclick="clearSelection()">Clear Selected (0)</button>
+          </div>
           <select class="sort-select" id="sortSelect" onchange="renderDashboard(false)">
             <option value="dur_desc">Sort: Longest Duration (ms)</option>
             <option value="age_asc">Sort: Newest Strikes First</option>
@@ -693,6 +770,7 @@
           <table>
             <thead>
               <tr>
+                <th class="chk-col"><input type="checkbox" id="selectAllChk" onchange="toggleSelectAll(this.checked)" title="Select / Deselect All Visible Strikes" /></th>
                 <th>Age</th>
                 <th>Duration</th>
                 <th>24h Rain</th>
@@ -700,24 +778,28 @@
               </tr>
             </thead>
             <tbody id="strikeTableBody">
-              <tr><td colspan="4" class="empty-state">Loading lightning records...</td></tr>
+              <tr><td colspan="5" class="empty-state">Loading lightning records...</td></tr>
             </tbody>
           </table>
         </div>
       </div>
 
-      <!-- Direct File Exports -->
+      <!-- Unified File Exports -->
       <div class="panel">
-        <div class="export-title">Export Filtered Strikes</div>
+        <div class="export-header">
+          <span class="export-title">Unified Spatial Export</span>
+          <span class="export-scope-tag" id="exportScopeTag">Exporting All Filtered</span>
+        </div>
         <div class="export-grid">
-          <button class="export-btn" onclick="exportGeoJSON()">⬇ GeoJSON</button>
-          <button class="export-btn" onclick="exportKML()">⬇ KML</button>
-          <button class="export-btn secondary" onclick="exportCSV()">⬇ CSV</button>
+          <button class="export-btn" id="btnExpGeo" onclick="exportGeoJSON()">⬇ GeoJSON</button>
+          <button class="export-btn" id="btnExpKml" onclick="exportKML()">⬇ KML</button>
+          <button class="export-btn secondary" id="btnExpCsv" onclick="exportCSV()">⬇ CSV</button>
         </div>
       </div>
 
       <div class="footer-note">
-        <strong>Sources:</strong> NOAA GOES-18/19 GLM (~8–14 km footprint), NOAA MRMS (1 km rain), NWS Forecast Grid, NIFC/FEMS PSA ERC. Supplemental situational awareness only.
+        <strong>Tool developed for situational awareness only, for the DFPC MMA program.</strong><br>
+        Data Sources: NOAA GOES-18/19 GLM (~8–14 km footprint), NOAA MRMS (1 km rain), NWS Forecast Grid, NIFC/FEMS PSA ERC.
       </div>
     </aside>
   </div>
@@ -725,7 +807,7 @@
   <!-- Technical Basis & Limitations Modal -->
   <div class="modal-backdrop" id="infoModal" onclick="if(event.target===this) closeInfoModal()">
     <div class="modal-card">
-      <h2>MMA Lightning Intel: Purpose &amp; Operational Limitations</h2>
+      <h2>DFPC MMA Lightning Tool: Purpose &amp; Operational Limitations</h2>
       <p><strong>Purpose:</strong> Displays recent lightning activity across Colorado over a rolling 72-hour window alongside 24-hour radar-estimated rainfall and daily NWS forecast weather context to help prioritize reconnaissance flight grids and ground patrols.</p>
 
       <h3>Why Flash Duration Matters</h3>
@@ -743,8 +825,9 @@
       </ul>
 
       <div class="contact-box">
-        <strong>Produced by the DFPC Intelligence Unit</strong><br>
-        For questions, feedback, or feature requests, contact <strong>Eloise Morgan-Armour</strong> at <a href="mailto:eloise.armour@state.co.us" style="color:#14532d; font-weight:700;">eloise.armour@state.co.us</a>.
+        <strong>Attribution &amp; Contact</strong><br>
+        Developed by <strong>Eloise Morgan-Armour</strong> for the DFPC MMA program.<br>
+        For questions, feedback, or feature requests, email <a href="mailto:eloise.armour@state.co.us" style="color:#14532d; font-weight:700;">eloise.armour@state.co.us</a>.
       </div>
 
       <button class="close-modal-btn" onclick="closeInfoModal()">Close</button>
@@ -758,14 +841,15 @@
 
     let allStrikes = [];
     let filteredStrikes = [];
-    let selectedStrikeId = null;
+    let focusedStrikeId = null;          // Single row currently inspected for NWS weather
+    let selectedForExportIds = new Set(); // Multi-selected strike IDs for unified export
 
     // Default duration filter: Long (40-150 ms) + Extended (>150 ms)
     let selectedDurs = new Set(['LONG', 'EXTENDED']);
     let selectedRains = new Set();
     let selectedAges = new Set();
 
-    // Initialize Full-Height Map with custom panes so lightning bolts always sit above polygons
+    // Initialize Full-Height Map
     const map = L.map('mainMap', { zoomControl: true }).setView([39.0, -105.5], 7);
     map.createPane('refPolygons');
     map.getPane('refPolygons').style.zIndex = 350;
@@ -789,6 +873,82 @@
 
     let markersLayer = L.layerGroup().addTo(map);
     let markerLookup = {};
+
+    // Area Box Selection State
+    let areaSelectMode = false;
+    let isDrawingBox = false;
+    let boxStartLatLng = null;
+    let selectionRect = null;
+
+    function toggleAreaSelectMode(forceState = null) {
+      areaSelectMode = forceState !== null ? forceState : !areaSelectMode;
+      const btn = document.getElementById('btnAreaSelect');
+      const banner = document.getElementById('areaHintBanner');
+      const mapEl = document.getElementById('mainMap');
+
+      btn.classList.toggle('area-active', areaSelectMode);
+      banner.style.display = areaSelectMode ? 'block' : 'none';
+      mapEl.classList.toggle('selecting-area', areaSelectMode);
+
+      if (areaSelectMode) {
+        map.dragging.disable();
+      } else {
+        map.dragging.enable();
+        isDrawingBox = false;
+        if (selectionRect) {
+          map.removeLayer(selectionRect);
+          selectionRect = null;
+        }
+      }
+    }
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && areaSelectMode) {
+        toggleAreaSelectMode(false);
+      }
+    });
+
+    map.on('mousedown', (e) => {
+      if (!areaSelectMode) return;
+      isDrawingBox = true;
+      boxStartLatLng = e.latlng;
+      if (selectionRect) {
+        map.removeLayer(selectionRect);
+        selectionRect = null;
+      }
+      selectionRect = L.rectangle([boxStartLatLng, boxStartLatLng], {
+        color: '#b45309',
+        weight: 2,
+        fillColor: '#f59e0b',
+        fillOpacity: 0.2,
+        dashArray: '5, 5'
+      }).addTo(map);
+    });
+
+    map.on('mousemove', (e) => {
+      if (!areaSelectMode || !isDrawingBox || !selectionRect) return;
+      selectionRect.setBounds([boxStartLatLng, e.latlng]);
+    });
+
+    map.on('mouseup', (e) => {
+      if (!areaSelectMode || !isDrawingBox) return;
+      isDrawingBox = false;
+      const bounds = L.latLngBounds(boxStartLatLng, e.latlng);
+
+      // Select all filtered strikes inside the drawn rectangle
+      let addedCount = 0;
+      filteredStrikes.forEach(s => {
+        if (bounds.contains([s.lat, s.lon])) {
+          selectedForExportIds.add(s.id);
+          addedCount++;
+        }
+      });
+
+      toggleAreaSelectMode(false);
+      updateSelectionUI();
+      renderTable();
+      renderMapMarkers(false);
+    });
 
     // Load Colorado Counties GeoJSON Overlay
     fetch(CO_COUNTIES_URL)
@@ -969,10 +1129,11 @@
       return 'age-48-72';
     }
 
-    function createBoltIcon(ageWindow, ageHours, isWet, isSelected, durationMs) {
-      const color = isSelected ? '#16a34a' : getAgeColor(ageWindow, ageHours);
+    function createBoltIcon(ageWindow, ageHours, isWet, isChecked, isFocused, durationMs) {
+      const color = getAgeColor(ageWindow, ageHours);
       const size = Math.min(34, Math.max(22, Math.round(durationMs / 45) + 20));
-      const boxSize = isWet || isSelected ? size + 8 : size + 2;
+      const hasHalo = isChecked || isFocused || isWet;
+      const boxSize = hasHalo ? size + 10 : size + 2;
 
       const svg = `
         <svg width="${size}" height="${size}" viewBox="0 0 24 24" style="filter: drop-shadow(0 1px 2px rgba(0,0,0,0.55));">
@@ -985,7 +1146,7 @@
       `;
 
       let html = svg;
-      if (isSelected) {
+      if (isChecked || isFocused) {
         html = `<div class="bolt-selected-halo">${svg}</div>`;
       } else if (isWet) {
         html = `<div class="bolt-wet-halo">${svg}</div>`;
@@ -1053,6 +1214,7 @@
         }
 
         allStrikes = parsed;
+        selectedForExportIds.clear();
         document.getElementById('lastUpdated').innerText =
           `Updated ${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} • ${allStrikes.length} total flashes (72h)`;
         renderDashboard(true);
@@ -1097,6 +1259,70 @@
       renderDashboard(true);
     }
 
+    /* Multi-Select & Unified Export UI Sync */
+    function toggleStrikeCheckbox(id, checked) {
+      if (checked) selectedForExportIds.add(id);
+      else selectedForExportIds.delete(id);
+      updateSelectionUI();
+      renderTable();
+      renderMapMarkers(false);
+    }
+
+    function toggleSelectAll(checked) {
+      if (checked) {
+        filteredStrikes.forEach(s => selectedForExportIds.add(s.id));
+      } else {
+        filteredStrikes.forEach(s => selectedForExportIds.delete(s.id));
+      }
+      updateSelectionUI();
+      renderTable();
+      renderMapMarkers(false);
+    }
+
+    function clearSelection() {
+      selectedForExportIds.clear();
+      updateSelectionUI();
+      renderTable();
+      renderMapMarkers(false);
+    }
+
+    function getActiveSelectedStrikes() {
+      return filteredStrikes.filter(s => selectedForExportIds.has(s.id));
+    }
+
+    function updateSelectionUI() {
+      const selectedList = getActiveSelectedStrikes();
+      const count = selectedList.length;
+
+      const clearBtn = document.getElementById('clearSelBtn');
+      const scopeTag = document.getElementById('exportScopeTag');
+      const selectAllChk = document.getElementById('selectAllChk');
+
+      const btnGeo = document.getElementById('btnExpGeo');
+      const btnKml = document.getElementById('btnExpKml');
+      const btnCsv = document.getElementById('btnExpCsv');
+
+      if (count > 0) {
+        clearBtn.style.display = 'inline-block';
+        clearBtn.innerText = `Clear Selected (${count})`;
+        scopeTag.innerText = `Exporting ${count} Selected`;
+        btnGeo.innerText = `⬇ GeoJSON (${count})`;
+        btnKml.innerText = `⬇ KML (${count})`;
+        btnCsv.innerText = `⬇ CSV (${count})`;
+      } else {
+        clearBtn.style.display = 'none';
+        scopeTag.innerText = `Exporting All Filtered (${filteredStrikes.length})`;
+        btnGeo.innerText = `⬇ GeoJSON`;
+        btnKml.innerText = `⬇ KML`;
+        btnCsv.innerText = `⬇ CSV`;
+      }
+
+      if (selectAllChk) {
+        selectAllChk.checked = filteredStrikes.length > 0 && count === filteredStrikes.length;
+        selectAllChk.indeterminate = count > 0 && count < filteredStrikes.length;
+      }
+    }
+
     function renderDashboard(fitBounds = false) {
       filteredStrikes = allStrikes.filter(s => {
         if (selectedDurs.size > 0 && !selectedDurs.has(s.durBucket)) return false;
@@ -1118,8 +1344,9 @@
       });
 
       document.getElementById('resultCount').innerText =
-        `${filteredStrikes.length} of ${allStrikes.length} Strikes Shown`;
+        `${filteredStrikes.length} of ${allStrikes.length} Shown`;
 
+      updateSelectionUI();
       renderTable();
       renderMapMarkers(fitBounds);
     }
@@ -1127,18 +1354,26 @@
     function renderTable() {
       const tbody = document.getElementById('strikeTableBody');
       if (filteredStrikes.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="4" class="empty-state">No lightning strikes match the active filters.</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="5" class="empty-state">No lightning strikes match the active filters.</td></tr>`;
         return;
       }
 
       tbody.innerHTML = filteredStrikes.map(s => {
         const isDry = s.rainIn <= 0.10;
-        const isSelected = s.id === selectedStrikeId;
+        const isChecked = selectedForExportIds.has(s.id);
+        const isFocused = s.id === focusedStrikeId;
         const coordStr = `${s.lat.toFixed(4)}, ${s.lon.toFixed(4)}`;
         const durLabel = s.durBucket === 'SHORT' ? 'Short' : (s.durBucket === 'EXTENDED' ? 'Extended' : 'Long');
 
+        let rowClass = '';
+        if (isFocused) rowClass = 'focused-row';
+        else if (isChecked) rowClass = 'checked-row';
+
         return `
-          <tr id="row_${s.id}" class="${isSelected ? 'selected-row' : ''}" onclick="selectStrike('${s.id}')">
+          <tr id="row_${s.id}" class="${rowClass}" onclick="focusStrike('${s.id}')">
+            <td class="chk-col" onclick="event.stopPropagation()">
+              <input type="checkbox" ${isChecked ? 'checked' : ''} onchange="toggleStrikeCheckbox('${s.id}', this.checked)" />
+            </td>
             <td>
               <strong>${s.ageHours.toFixed(1)}h</strong><br>
               <span class="age-tag ${getAgeBadgeClass(s.ageWindow)}">${s.ageWindow}</span>
@@ -1163,11 +1398,12 @@
 
       filteredStrikes.forEach(s => {
         const isWet = s.rainIn > 0.10;
-        const isSelected = s.id === selectedStrikeId;
+        const isChecked = selectedForExportIds.has(s.id);
+        const isFocused = s.id === focusedStrikeId;
 
         const marker = L.marker([s.lat, s.lon], {
-          icon: createBoltIcon(s.ageWindow, s.ageHours, isWet, isSelected, s.durationMs),
-          zIndexOffset: isSelected ? 1000 : 500
+          icon: createBoltIcon(s.ageWindow, s.ageHours, isWet, isChecked, isFocused, s.durationMs),
+          zIndexOffset: (isFocused || isChecked) ? 1000 : 500
         });
 
         marker.bindPopup(`
@@ -1175,12 +1411,16 @@
             <strong>Duration:</strong> ${Math.round(s.durationMs)} ms<br>
             <strong>Age:</strong> ${s.ageHours.toFixed(1)} hrs (${s.ageWindow})<br>
             <strong>24h Radar Rain:</strong> ${s.rainIn.toFixed(2)}"<br>
-            <strong>Coords:</strong> ${s.lat.toFixed(4)}, ${s.lon.toFixed(4)}
+            <strong>Coords:</strong> ${s.lat.toFixed(4)}, ${s.lon.toFixed(4)}<br>
+            <label style="display:inline-flex; align-items:center; gap:5px; margin-top:6px; font-weight:700; color:#14532d; cursor:pointer;">
+              <input type="checkbox" ${isChecked ? 'checked' : ''} onchange="toggleStrikeCheckbox('${s.id}', this.checked)" />
+              Include in Unified Export
+            </label>
           </div>
         `);
 
         marker.on('click', () => {
-          selectStrike(s.id, true);
+          focusStrike(s.id, true);
         });
 
         marker.addTo(markersLayer);
@@ -1191,9 +1431,10 @@
     }
 
     function fitMapToFiltered() {
-      selectedStrikeId = null;
-      document.querySelectorAll('tbody tr').forEach(tr => tr.classList.remove('selected-row'));
+      focusedStrikeId = null;
       document.getElementById('wxStrip').style.display = 'none';
+      renderTable();
+      renderMapMarkers(false);
 
       if (filteredStrikes.length === 0) {
         map.setView([39.0, -105.5], 7);
@@ -1273,11 +1514,11 @@
       }
     }
 
-    function selectStrike(id, scrollTable = false) {
+    function focusStrike(id, scrollTable = false) {
       const strike = filteredStrikes.find(s => s.id === id);
       if (!strike) return;
 
-      selectedStrikeId = id;
+      focusedStrikeId = id;
       renderTable();
       renderMapMarkers(false);
 
@@ -1305,11 +1546,12 @@
       });
     }
 
+    function getStrikesToExport() {
+      const selected = getActiveSelectedStrikes();
+      return selected.length > 0 ? selected : filteredStrikes;
+    }
+
     function triggerDownload(content, filename, mimeType) {
-      if (filteredStrikes.length === 0) {
-        alert('No strikes currently filtered to export.');
-        return;
-      }
       const blob = new Blob([content], { type: mimeType });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
@@ -1326,9 +1568,14 @@
     }
 
     function exportGeoJSON() {
+      const targets = getStrikesToExport();
+      if (targets.length === 0) {
+        alert('No strikes available to export.');
+        return;
+      }
       const fc = {
         type: 'FeatureCollection',
-        features: filteredStrikes.map(s => ({
+        features: targets.map(s => ({
           type: 'Feature',
           geometry: { type: 'Point', coordinates: [s.lon, s.lat] },
           properties: {
@@ -1344,7 +1591,7 @@
       };
       triggerDownload(
         JSON.stringify(fc, null, 2),
-        `CO_MMA_Lightning_${getTimestampTag()}.geojson`,
+        `DFPC_MMA_Lightning_${getTimestampTag()}.geojson`,
         'application/geo+json'
       );
     }
@@ -1358,7 +1605,12 @@
     }
 
     function exportKML() {
-      const placemarks = filteredStrikes.map(s => {
+      const targets = getStrikesToExport();
+      if (targets.length === 0) {
+        alert('No strikes available to export.');
+        return;
+      }
+      const placemarks = targets.map(s => {
         const styleId = s.rainIn <= 0.10 ? '#dryStrike' : '#wetStrike';
         const name = `${Math.round(s.durationMs)} ms | Age ${s.ageHours.toFixed(1)}h | ${s.rainIn.toFixed(2)}" rain`;
         const desc = [
@@ -1383,7 +1635,7 @@
       const kml = `<?xml version="1.0" encoding="UTF-8"?>
 <kml xmlns="http://www.opengis.net/kml/2.2">
   <Document>
-    <name>Colorado MMA Lightning Intel</name>
+    <name>DFPC MMA Lightning Tool</name>
     <Style id="dryStrike">
       <IconStyle><color>ff0c58ea</color><scale>1.1</scale></IconStyle>
     </Style>
@@ -1395,19 +1647,24 @@
 
       triggerDownload(
         kml,
-        `CO_MMA_Lightning_${getTimestampTag()}.kml`,
+        `DFPC_MMA_Lightning_${getTimestampTag()}.kml`,
         'application/vnd.google-earth.kml+xml'
       );
     }
 
     function exportCSV() {
+      const targets = getStrikesToExport();
+      if (targets.length === 0) {
+        alert('No strikes available to export.');
+        return;
+      }
       const header = 'Latitude,Longitude,Strike_Time_UTC,Age_Hours,Age_Window,Duration_ms,Rain_24h_in';
-      const rows = filteredStrikes.map(s =>
+      const rows = targets.map(s =>
         `${s.lat},${s.lon},"${s.timeUtc}",${s.ageHours},"${s.ageWindow}",${s.durationMs},${s.rainIn}`
       );
       triggerDownload(
         [header, ...rows].join('\n'),
-        `CO_MMA_Lightning_${getTimestampTag()}.csv`,
+        `DFPC_MMA_Lightning_${getTimestampTag()}.csv`,
         'text/csv'
       );
     }
