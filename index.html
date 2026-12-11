@@ -139,6 +139,11 @@
       color: #ffffff;
       border-color: var(--primary);
     }
+    .map-tool-btn.alert-active {
+      background: #b91c1c;
+      color: #ffffff;
+      border-color: #b91c1c;
+    }
     .map-tool-btn.area-active {
       background: #b45309;
       color: #ffffff;
@@ -212,6 +217,22 @@
       border: 2px solid #16a34a;
       background: rgba(22, 163, 74, 0.22);
       display: inline-block;
+    }
+    .rfw-box-swatch {
+      width: 14px;
+      height: 11px;
+      border: 2px solid #dc2626;
+      background: rgba(220, 38, 38, 0.16);
+      display: inline-block;
+      border-radius: 2px;
+    }
+    .fww-box-swatch {
+      width: 14px;
+      height: 11px;
+      border: 2px dashed #d97706;
+      background: rgba(217, 119, 6, 0.14);
+      display: inline-block;
+      border-radius: 2px;
     }
     .erc-scale {
       display: flex;
@@ -693,6 +714,7 @@
         <button class="map-tool-btn" id="btnSat" onclick="setBasemap('sat')">Satellite</button>
         <button class="map-tool-btn active" id="btnCounties" onclick="toggleCounties()">CO Counties</button>
         <button class="map-tool-btn" id="btnErc" onclick="toggleErcLayer()">PSA ERC %</button>
+        <button class="map-tool-btn" id="btnFireWx" onclick="toggleFireWxLayer()" title="Toggle active NWS Red Flag Warnings & Fire Weather Watches">Fire Wx Alerts</button>
         <button class="map-tool-btn" id="btnAreaSelect" onclick="toggleAreaSelectMode()" title="Click and drag a box on the map to select multiple strikes">Select Area</button>
         <button class="map-tool-btn" onclick="fitMapToFiltered()">Reset Extent</button>
       </div>
@@ -714,6 +736,13 @@
         <div class="legend-item"><span class="bolt-swatch" style="color:#0f172a;">⚡</span> Solid Bolt: ≤ 0.10" (Dry)</div>
         <div class="legend-item"><span class="rain-ring-swatch"></span> Blue Ring: &gt; 0.10" (Measurable Rain)</div>
         <div class="legend-item"><span class="selected-ring-swatch"></span> Green Ring: Selected for Export</div>
+
+        <div id="fireWxLegendBlock" style="display:none; margin-top:4px; padding-top:4px; border-top:1px solid #e2e8f0;">
+          <div class="legend-title">NWS Fire Weather Alerts</div>
+          <div class="legend-item"><span class="rfw-box-swatch"></span> Red Flag Warning</div>
+          <div class="legend-item"><span class="fww-box-swatch"></span> Fire Weather Watch</div>
+          <div id="fireWxStatusNote" style="font-size:10px; color:#64748b; margin-top:1px;"></div>
+        </div>
 
         <div id="ercLegendBlock" style="display:none; margin-top:4px; padding-top:4px; border-top:1px solid #e2e8f0;">
           <div class="legend-title">PSA ERC Percentile (NIFC/FEMS)</div>
@@ -828,7 +857,7 @@
 
       <div class="footer-note">
         <strong>Tool developed for situational awareness only, for the DFPC MMA program.</strong><br>
-        Data Sources: NOAA GOES-18/19 GLM (~8–14 km footprint), NOAA MRMS (1 km rain), NWS Forecast Grid, NIFC/FEMS PSA ERC.
+        Data Sources: NOAA GOES-18/19 GLM (~8–14 km footprint), NOAA MRMS (1 km rain), NWS Forecast Grid &amp; Alerts, NIFC/FEMS PSA ERC.
       </div>
     </aside>
   </div>
@@ -837,7 +866,7 @@
   <div class="modal-backdrop" id="infoModal" onclick="if(event.target===this) closeInfoModal()">
     <div class="modal-card">
       <h2>DFPC MMA Lightning Tool: Purpose &amp; Operational Limitations</h2>
-      <p><strong>Purpose:</strong> Displays recent lightning activity across Colorado over a rolling 72-hour window alongside 24-hour radar-estimated rainfall and daily NWS forecast weather context to help prioritize reconnaissance flight grids and ground patrols.</p>
+      <p><strong>Purpose:</strong> Displays recent lightning activity across Colorado over a rolling 72-hour window alongside 24-hour radar-estimated rainfall, active NWS Fire Weather Watches/Warnings, and daily NWS forecast context to help prioritize reconnaissance flight grids and ground patrols.</p>
 
       <h3>Why Flash Duration Matters</h3>
       <ul>
@@ -867,6 +896,7 @@
     const CSV_URL = 'https://eloisearmour-dfpc.github.io/lightning/sleeper_lightning.csv';
     const CO_COUNTIES_URL = 'https://tigerweb.geo.census.gov/arcgis/rest/services/TIGERweb/State_County/MapServer/1/query?where=STATE%3D%2708%27&outFields=NAME&f=geojson';
     const PSA_ERC_URL = 'https://services3.arcgis.com/T4QMspbfLg3qTGWY/arcgis/rest/services/PSA_ERC_and_BI_Percentiles_and_Trends/FeatureServer/0/query?where=1%3D1&geometry=-109.2,36.8,-101.9,41.2&geometryType=esriGeometryEnvelope&inSR=4326&spatialRel=esriSpatialRelIntersects&outFields=*&outSR=4326&f=geojson';
+    const NWS_ALERTS_URL = 'https://api.weather.gov/alerts/active?area=CO';
 
     let allStrikes = [];
     let filteredStrikes = [];
@@ -882,6 +912,8 @@
     const map = L.map('mainMap', { zoomControl: true }).setView([39.0, -105.5], 7);
     map.createPane('refPolygons');
     map.getPane('refPolygons').style.zIndex = 350;
+    map.createPane('alertPolygons');
+    map.getPane('alertPolygons').style.zIndex = 365;
 
     const topoLayer = L.tileLayer(
       'https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}',
@@ -899,6 +931,11 @@
     let ercLayerGroup = L.layerGroup();
     let ercVisible = false;
     let ercLoaded = false;
+
+    let fireWxLayerGroup = L.layerGroup();
+    let fireWxVisible = false;
+    let fireWxLoaded = false;
+    const zoneGeometryCache = {};
 
     let markersLayer = L.layerGroup().addTo(map);
     let markerLookup = {};
@@ -1011,6 +1048,116 @@
       if (!countiesLayer) return;
       if (countiesVisible) countiesLayer.addTo(map);
       else map.removeLayer(countiesLayer);
+    }
+
+    /* Toggleable NWS Red Flag Warning & Fire Weather Watch Polygons */
+    async function toggleFireWxLayer() {
+      fireWxVisible = !fireWxVisible;
+      const btn = document.getElementById('btnFireWx');
+      const legendBlock = document.getElementById('fireWxLegendBlock');
+      const statusNote = document.getElementById('fireWxStatusNote');
+
+      btn.classList.toggle('alert-active', fireWxVisible);
+      legendBlock.style.display = fireWxVisible ? 'block' : 'none';
+
+      if (!fireWxVisible) {
+        map.removeLayer(fireWxLayerGroup);
+        return;
+      }
+
+      fireWxLayerGroup.addTo(map);
+      if (fireWxLoaded) return;
+
+      btn.innerText = 'Loading Alerts...';
+      statusNote.innerText = 'Checking active NWS CO alerts...';
+
+      try {
+        const res = await fetch(NWS_ALERTS_URL, {
+          headers: { 'Accept': 'application/geo+json' }
+        });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        const features = data.features || [];
+
+        const fireAlerts = features.filter(f => {
+          const ev = (f.properties && f.properties.event || '').toLowerCase();
+          return ev.includes('red flag warning') || ev.includes('fire weather watch');
+        });
+
+        const resolvedPolygons = [];
+
+        for (const alertFeat of fireAlerts) {
+          const props = alertFeat.properties || {};
+          if (alertFeat.geometry) {
+            resolvedPolygons.push({
+              type: 'Feature',
+              geometry: alertFeat.geometry,
+              properties: props
+            });
+          } else if (Array.isArray(props.affectedZones)) {
+            await Promise.all(props.affectedZones.map(async (zoneUrl) => {
+              try {
+                if (!zoneGeometryCache[zoneUrl]) {
+                  const zRes = await fetch(zoneUrl, { headers: { 'Accept': 'application/geo+json' } });
+                  if (zRes.ok) zoneGeometryCache[zoneUrl] = await zRes.json();
+                }
+                const zData = zoneGeometryCache[zoneUrl];
+                if (zData && zData.geometry) {
+                  resolvedPolygons.push({
+                    type: 'Feature',
+                    geometry: zData.geometry,
+                    properties: {
+                      ...props,
+                      zoneName: zData.properties && zData.properties.name ? zData.properties.name : ''
+                    }
+                  });
+                }
+              } catch (_) {}
+            }));
+          }
+        }
+
+        if (resolvedPolygons.length > 0) {
+          L.geoJSON({ type: 'FeatureCollection', features: resolvedPolygons }, {
+            pane: 'alertPolygons',
+            style: (feat) => {
+              const ev = (feat.properties && feat.properties.event || '').toLowerCase();
+              const isWarning = ev.includes('red flag warning');
+              return {
+                color: isWarning ? '#dc2626' : '#d97706',
+                weight: 2.5,
+                dashArray: isWarning ? null : '6, 4',
+                fillColor: isWarning ? '#dc2626' : '#f59e0b',
+                fillOpacity: isWarning ? 0.16 : 0.12
+              };
+            },
+            onEachFeature: (feat, layer) => {
+              const p = feat.properties || {};
+              const expStr = p.expires
+                ? new Date(p.expires).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })
+                : 'N/A';
+              const zLabel = p.zoneName ? ` (${p.zoneName})` : '';
+              layer.bindPopup(`
+                <div style="font-size:12px; line-height:1.4; max-width:250px;">
+                  <strong style="color:${/warning/i.test(p.event) ? '#b91c1c' : '#b45309'};">${p.event}${zLabel}</strong><br>
+                  <span style="color:#334155;">${p.areaDesc || ''}</span><br>
+                  <small style="color:#64748b;">Expires: ${expStr}</small>
+                </div>
+              `);
+            }
+          }).addTo(fireWxLayerGroup);
+
+          statusNote.innerText = `${fireAlerts.length} active alert(s) in CO`;
+        } else {
+          statusNote.innerText = 'No active Red Flag Warnings or Watches in CO';
+        }
+
+        fireWxLoaded = true;
+      } catch (e) {
+        statusNote.innerText = 'Unable to load NWS alerts right now';
+      } finally {
+        btn.innerText = 'Fire Wx Alerts';
+      }
     }
 
     function extractPsaPercentile(props) {
