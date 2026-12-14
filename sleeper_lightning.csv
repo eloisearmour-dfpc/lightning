@@ -1,3 +1,2 @@
 Strike_Time_UTC,Latitude,Longitude,Age_Hours,Age_Window,Duration_ms,Rain_24h_in,Sleeper_Risk
-2026-12-10 17:13 UTC,37.8407,-106.7315,58.8,48-72h,9.9,0.0,High (Dry <= 0.10 in)
-2026-12-10 10:52 UTC,39.5684,-108.7458,65.1,48-72h,127.0,0.0,High (Dry <= 0.10 in)
+2026-12-14 03:25 UTC,39.5501,-105.7821,0.0,None,0.0,0.0,No Active Lightning (72h)
